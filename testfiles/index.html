@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generátor testovacích souborů</title>
+<meta name="claude:search" content="Nástroj, který v prohlížeči vytvoří testovací soubor přesné velikosti na bajt: PDF, DOCX, ZIP, PNG, JPG, TXT, CSV nebo JSON. Uživatel zadá velikost a jednotku (MB, MiB, KB…), případně posun o pár bajtů, a stáhne platný soubor. Podobné jako dummy file generator nebo mkfile pro testování upload limitů.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: věcný technický nástroj, datasheet
+   IDEA: štítek měřicího přístroje – zadání vlevo, velký výsledek v bajtech vpravo
+   PICTURE: živý panel s přesnou velikostí a strukturou souboru
+   COLOUR and TYPE: kobaltový pruh #1240e0, bílá, černá, světlé zóny #eef2ff; Space Grotesk + Inter
+   LAYOUT: úzký titulní pruh, mřížka dvou panelů, pod 600px pod sebou */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0f1a,#e8ecff);--mut:light-dark(#4a5370,#9aa5c8);--zone:light-dark(#eef2ff,#141a33);--line:light-dark(#d3dbf5,#27305a);--co:#1240e0;--ok:light-dark(#0a7a3d,#5fd38f);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.strip{background:var(--co);color:#fff;padding:22px max(5vw,16px)}
+.strip h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.05;text-wrap:balance}
+.strip p{margin:6px 0 0;opacity:.88;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:0;max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.p{padding:clamp(18px,2.5vw,32px);border:1px solid var(--line)}
+.p+.p{border-left:0;background:var(--zone)}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.p+.p{border-left:1px solid var(--line);border-top:0}}
+label{display:block;font-weight:600;font-size:14px;margin:0 0 6px}
+.f{margin-bottom:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input,select,button{font:inherit;font-size:16px;min-height:44px;border-radius:6px}
+input,select{border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--co);outline-offset:2px}
+#size{flex:1 1 140px}#unit{flex:0 0 auto}
+.types{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.types label{margin:0;font-weight:600;font-size:15px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:10px 4px;cursor:pointer;min-height:44px}
+.types input{position:absolute;opacity:0;pointer-events:none}
+.types label:has(input:checked){background:var(--co);color:#fff;border-color:var(--co)}
+.types label:has(input:focus-visible){outline:3px solid var(--co);outline-offset:2px}
+.pre{display:flex;gap:6px;flex-wrap:wrap}
+.pre button{background:var(--zone);border:1px solid var(--line);color:var(--ink);padding:6px 12px;min-height:36px;cursor:pointer}
+.chk{display:flex;gap:10px;align-items:center;font-weight:400}
+.chk input{min-height:auto;width:20px;height:20px}
+.hint{color:var(--mut);font-size:14px;margin:6px 0 0}
+#go{width:100%;background:var(--co);color:#fff;border:0;font-weight:600;cursor:pointer;padding:12px}
+#go:disabled{opacity:.55;cursor:progress}
+.big{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:4px 0 2px;white-space:nowrap;overflow-wrap:normal}
+.big small{font-size:.45em;color:var(--mut)}
+.k{font-size:14px;color:var(--mut)}
+.fn{font-family:ui-monospace,Consolas,monospace;font-size:15px;overflow-wrap:anywhere;margin:14px 0}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:14px}
+td{padding:6px 0;border-bottom:1px solid var(--line)}td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#st{margin-top:16px;font-weight:600;min-height:1.5em}
+#st.ok{color:var(--ok)}#st.bad{color:var(--bad)}
+.note{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 40px;color:var(--mut);font-size:14px}
+</style>
+<header class="strip">
+<h1>Generátor testovacích souborů</h1>
+<p>Platný soubor zvoleného typu s velikostí přesnou na bajt. Vše se generuje přímo ve vašem prohlížeči, nic se nikam neodesílá.</p>
+</header>
+<main class="grid">
+<section class="p">
+<div class="f">
+<label for="size">Velikost</label>
+<div class="row">
+<input id="size" inputmode="decimal" value="10" autocomplete="off">
+<select id="unit" aria-label="Jednotka">
+<option value="1">B</option>
+<option value="1000">KB (1 000)</option>
+<option value="1024">KiB (1 024)</option>
+<option value="1000000" selected>MB (1 000 000)</option>
+<option value="1048576">MiB (1 048 576)</option>
+<option value="1000000000">GB</option>
+</select>
+</div>
+<div class="pre" style="margin-top:8px" id="pre"></div>
+</div>
+<div class="f">
+<label for="off">Posun o bajty (±)</label>
+<input id="off" inputmode="numeric" value="0" style="width:140px">
+<p class="hint">Pro testy hranice limitu, např. −1 a +1 kolem 10 MiB.</p>
+</div>
+<div class="f">
+<label>Typ souboru</label>
+<div class="types" id="types"></div>
+</div>
+<div class="f">
+<label class="chk"><input type="checkbox" id="rnd" checked> Náhodná data (nekomprimovatelná)</label>
+<p class="hint">Vypnuto = opakující se obsah, který se dobře komprimuje.</p>
+</div>
+<button id="go">Vytvořit a stáhnout</button>
+</section>
+<section class="p" aria-live="polite">
+<div class="k">Výsledná velikost</div>
+<div class="big" id="bytes">–</div>
+<div class="k" id="alt"></div>
+<div class="fn" id="fname"></div>
+<table><tbody id="info"></tbody></table>
+<div id="st"></div>
+</section>
+</main>
+<p class="note">Pozor na jednotky: PHP <code>upload_max_filesize = 10M</code> znamená 10 MiB (10 485 760 B), kdežto Windows ukazuje „MB“ ve skutečnosti v MiB. Minimální velikost závisí na typu (hlavička souboru), u PNG/JPG jde o několik kB.</p>
+
+<script>
+{
+const TYPES=[
+ ['pdf','PDF','1 strana A4 + nereferencovaný datový stream'],
+ ['docx','DOCX','Word dokument, výplň v XML komentáři'],
+ ['zip','ZIP','archiv (stored) s jedním souborem data.bin'],
+ ['png','PNG','obrázek 640×360 + privátní chunk raNd'],
+ ['jpg','JPG','obrázek 640×360 + COM segmenty'],
+ ['txt','TXT','text, řádky po 100 znacích'],
+ ['csv','CSV','jeden sloupec, řádky po 100 znacích'],
+ ['json','JSON','objekt s polem padding']];
+const PRE=[['1 MB',1,1e6],['10 MB',10,1e6],['10,1 MB',10.1,1e6],['10 MiB',10,1048576],['50 MB',50,1e6],['100 MB',100,1e6]];
+const $=id=>document.getElementById(id);
+$('types').innerHTML=TYPES.map((t,i)=>`<label><input type="radio" name="t" value="${t[0]}"${i?'':' checked'}>${t[1]}</label>`).join('');
+$('pre').innerHTML=PRE.map((p,i)=>`<button type="button" data-i="${i}">${p[0]}</button>`).join('');
+const fmt=n=>n.toLocaleString('cs-CZ');
+const MAX=2e9;
+let dl=null;
+try{ if(window.claude&&claude.use) claude.use('downloads').then(d=>{dl=d}).catch(()=>{}) }catch(e){}
+try{const s=JSON.parse(localStorage.getItem('tfg')||'null');if(s){$('size').value=s.size;$('unit').value=s.unit;$('off').value=s.off;$('rnd').checked=s.rnd;const r=document.querySelector(`input[name=t][value="${s.t}"]`);if(r)r.checked=true}}catch(e){}
+
+function target(){
+ const v=parseFloat(String($('size').value).replace(/\s/g,'').replace(',','.'));
+ const o=parseInt(String($('off').value).replace(/\s/g,'').replace('−','-'),10)||0;
+ if(!isFinite(v)||v<0) return NaN;
+ return Math.round(v*Number($('unit').value))+o;
+}
+const type=()=>document.querySelector('input[name=t]:checked').value;
+function label(n){return String($('size').value).replace(/\s/g,'').replace('.',',')+(['B','KB','KiB','MB','MiB','GB'][$('unit').selectedIndex])}
+function fname(n){const t=type();const o=parseInt($('off').value,10)||0;return `test_${label(n).replace(',','.')}${o?(o>0?'+':'')+o+'B':''}.${t}`}
+function update(){
+ const n=target(),t=TYPES.find(x=>x[0]===type());
+ if(!isFinite(n)||n<=0){$('bytes').textContent='–';$('alt').textContent='Zadejte kladnou velikost';$('fname').textContent='';$('info').innerHTML='';return}
+ $('bytes').innerHTML=fmt(n)+' <small>B</small>';
+ $('alt').textContent=`${(n/1e6).toLocaleString('cs-CZ',{maximumFractionDigits:3})} MB · ${(n/1048576).toLocaleString('cs-CZ',{maximumFractionDigits:3})} MiB`;
+ $('fname').textContent=fname(n);
+ $('info').innerHTML=`<tr><td>Typ</td><td>${t[1]}</td></tr><tr><td>Struktura</td><td style="white-space:normal">${t[2]}</td></tr><tr><td>Obsah</td><td>${$('rnd').checked?'náhodný':'opakující se'}</td></tr>`;
+ try{localStorage.setItem('tfg',JSON.stringify({size:$('size').value,unit:$('unit').value,off:$('off').value,rnd:$('rnd').checked,t:type()}))}catch(e){}
+}
+document.addEventListener('input',update);document.addEventListener('change',update);
+$('pre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=PRE[b.dataset.i];$('size').value=String(p[1]).replace('.',',');$('unit').value=String(p[2]);$('off').value='0';update()});
+
+/* ---- generátory ---- */
+const L=s=>{const a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i)&255;return a};
+const U=s=>new TextEncoder().encode(s);
+const ALPH=L('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.');
+const REP=L('ARIT test data 0123456789 abcdefghijklmnopqrstuvwxyz ');
+function pad(n,text,nl=true){ // pole Uint8Array, celkem n bajtů
+ const out=[],rnd=$('rnd').checked;let left=n,pos=0;
+ while(left>0){const sz=Math.min(left,1<<20),a=new Uint8Array(sz);
+  if(rnd){for(let o=0;o<sz;o+=65536)crypto.getRandomValues(a.subarray(o,Math.min(o+65536,sz)));
+   if(text)for(let i=0;i<sz;i++)a[i]=ALPH[a[i]&63];}
+  else if(text){for(let i=0;i<sz;i++)a[i]=REP[(pos+i)%REP.length]}
+  if(text&&nl)for(let i=0;i<sz;i++)if((pos+i)%101===100)a[i]=10;
+  out.push(a);pos+=sz;left-=sz}
+ return out}
+const CT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c}return t})();
+function crc(parts){let c=0xFFFFFFFF;for(const p of parts)for(let i=0;i<p.length;i++)c=CT[(c^p[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+const len=parts=>parts.reduce((s,p)=>s+p.length,0);
+function u32be(n){return new Uint8Array([n>>>24,n>>>16&255,n>>>8&255,n&255])}
+function tooSmall(min){throw new Error(`Minimální velikost pro tento typ je ${fmt(min)} B.`)}
+
+function pdf(N){
+ const text=`Testovaci soubor ${fmt(N).replace(/\s/g,' ')} B - ARIT`.replace(/[()\\]/g,'');
+ const content=`BT /F1 20 Tf 72 770 Td (${text}) Tj ET`;
+ const build=(P,k)=>{
+  const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+   '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+   `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',null];
+  const parts=['%PDF-1.4\n%\xE2\xE3\xCF\xD3'+' '.repeat(k)+'\n'];let off=parts[0].length;const offs=[];
+  objs.forEach((b,i)=>{offs.push(off);
+   if(b===null){const h=`${i+1} 0 obj\n<< /Length ${P} >>\nstream\n`,t='\nendstream\nendobj\n';parts.push(h,{pad:P},t);off+=h.length+P+t.length}
+   else{const s=`${i+1} 0 obj\n${b}\nendobj\n`;parts.push(s);off+=s.length}});
+  let x='xref\n0 7\n0000000000 65535 f \n'+offs.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('');
+  x+=`trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n${off}\n%%EOF\n`;parts.push(x);
+  return parts};
+ const size=p=>p.reduce((s,x)=>s+(typeof x==='string'?x.length:x.pad),0);
+ for(let k=0;k<4;k++){let P=0;for(let i=0;i<8;i++){const np=N-(size(build(P,k))-P);if(np<0)break;if(np===P){return build(P,k).flatMap(x=>typeof x==='string'?[L(x)]:pad(x.pad,false))}P=np}}
+ tooSmall(size(build(0,0)));
+}
+function zip(entries){ // [{name, parts}]
+ const loc=[],cen=[];let off=0;
+ for(const e of entries){const nm=U(e.name),sz=len(e.parts),c=crc(e.parts);
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(12,0x21,true);h.setUint32(14,c,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);
+  const d=new DataView(new ArrayBuffer(46));d.setUint32(0,0x02014b50,true);d.setUint16(4,20,true);d.setUint16(6,20,true);d.setUint16(14,0x21,true);d.setUint32(16,c,true);d.setUint32(20,sz,true);d.setUint32(24,sz,true);d.setUint16(28,nm.length,true);d.setUint32(42,off,true);
+  loc.push(new Uint8Array(h.buffer),nm,...e.parts);cen.push(new Uint8Array(d.buffer),nm);off+=30+nm.length+sz}
+ const cs=len(cen),q=new DataView(new ArrayBuffer(22));q.setUint32(0,0x06054b50,true);q.setUint16(8,entries.length,true);q.setUint16(10,entries.length,true);q.setUint32(12,cs,true);q.setUint32(16,off,true);
+ return[...loc,...cen,new Uint8Array(q.buffer)]}
+const zipOverhead=names=>names.reduce((s,n)=>s+76+U(n).length*2,0)+22;
+function docx(N){
+ const ct=U('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+ const rels=U('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+ const head=U(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Testovací soubor ${fmt(N)} B – ARIT</w:t></w:r></w:p></w:body></w:document>\n`);
+ const names=['[Content_Types].xml','_rels/.rels','word/document.xml'];
+ const A=N-zipOverhead(names)-ct.length-rels.length-head.length;if(A<7)tooSmall(N-A+7);
+ // výplň v komentářích po max 1 MB (XML parsery mají limit na velikost jednoho komentáře)
+ const C=1<<20,k=Math.ceil(A/(C+7)),P=A-7*k,data=pad(P,true),parts=[head];
+ const o=U('<!--'),c=U('-->');
+ for(let i=0;i<k;i++){parts.push(o);if(data[i])parts.push(data[i]);parts.push(c)}
+ return zip([{name:names[0],parts:[ct]},{name:names[1],parts:[rels]},{name:names[2],parts}])}
+function zipf(N){const P=N-zipOverhead(['data.bin']);if(P<0)tooSmall(N-P);return zip([{name:'data.bin',parts:pad(P,false)}])}
+async function img(mime,N){
+ const c=document.createElement('canvas');c.width=640;c.height=360;const g=c.getContext('2d');
+ const gr=g.createLinearGradient(0,0,640,360);gr.addColorStop(0,'#1240e0');gr.addColorStop(1,'#0a0d18');g.fillStyle=gr;g.fillRect(0,0,640,360);
+ g.fillStyle='#fff';g.font='600 34px sans-serif';g.fillText('Testovací soubor',40,160);g.font='24px sans-serif';g.fillText(fmt(N)+' B',40,205);
+ const b=await new Promise(r=>c.toBlob(r,mime,0.9));return new Uint8Array(await b.arrayBuffer())}
+async function png(N){
+ const base=await img('image/png',N),P=N-base.length-12;if(P<0)tooSmall(base.length+12);
+ const type=L('raNd'),data=pad(P,false);
+ return[base.subarray(0,base.length-12),u32be(P),type,...data,u32be(crc([type,...data])),base.subarray(base.length-12)]}
+async function jpg(N){
+ const base=await img('image/jpeg',N);let r=N-base.length;if(r<4&&r!==0)tooSmall(base.length+4);
+ const segs=[];while(r>0){let take=Math.min(r,65537);if(r-take>0&&r-take<4)take-=4;segs.push(take-4);r-=take}
+ const out=[base.subarray(0,2)];const rnd=pad(segs.reduce((a,b)=>a+b,0),false);
+ // rozdělí výplň do segmentů
+ let flat=rnd,idx=0,o=0;
+ for(const s of segs){out.push(new Uint8Array([0xFF,0xFE,(s+2)>>8,(s+2)&255]));let need=s;
+  while(need>0){const cur=flat[idx],take=Math.min(need,cur.length-o);out.push(cur.subarray(o,o+take));o+=take;need-=take;if(o===cur.length){idx++;o=0}}}
+ out.push(base.subarray(2));return out}
+function txt(N,head,tail='',nl=true){const h=U(head),t=U(tail),P=N-h.length-t.length;if(P<0)tooSmall(h.length+t.length);return[h,...pad(P,true,nl),t]}
+
+async function make(N,t){
+ switch(t){case'pdf':return pdf(N);case'docx':return docx(N);case'zip':return zipf(N);case'png':return png(N);case'jpg':return jpg(N);
+ case'txt':return txt(N,`Testovací soubor ARIT – ${fmt(N)} B\n`);
+ case'csv':return txt(N,'data\n');
+ case'json':return txt(N,`{"popis":"Testovací soubor ARIT","velikost":${N},"padding":"`,'"}\n',false);}
+}
+const st=(m,c)=>{$('st').textContent=m;$('st').className=c||''};
+$('go').addEventListener('click',async()=>{
+ const N=target(),t=type();
+ if(!isFinite(N)||N<=0)return st('Zadejte kladnou velikost.','bad');
+ if(N>MAX)return st('Maximum je 2 GB.','bad');
+ $('go').disabled=true;st('Generuji…');
+ await new Promise(r=>setTimeout(r,30));
+ try{
+  const parts=await make(N,t),blob=new Blob(parts,{type:'application/octet-stream'});
+  if(blob.size!==N)throw new Error(`Interní chyba: ${fmt(blob.size)} B místo ${fmt(N)} B.`);
+  const name=fname(N);
+  if(dl){
+   try{await dl.save({filename:name,data:blob});st(`Hotovo: ${name} (${fmt(N)} B, ověřeno).`,'ok')}
+   catch(e){st(e&&e.code==='declined'?'Stažení zrušeno.':'Stažení se nepodařilo: '+(e&&e.message||e),'bad')}
+  }else{
+   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);st(`Hotovo: ${name} (${fmt(N)} B, ověřeno).`,'ok')}
+ }catch(e){st(e.message||String(e),'bad')}
+ $('go').disabled=false;
+});
+update();
+}
+</script>
+</body>
+</html>
