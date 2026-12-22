@@ -19,7 +19,8 @@ h2{font-size:1.1rem;margin:0 0 10px}
 button{font:inherit;cursor:pointer}
 .panel{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
 .levels{display:grid;gap:10px}
-.lvl{text-align:left;padding:14px;border-radius:12px;border:2px solid var(--ac);background:transparent;color:var(--tx)}
+.card{border:2px solid var(--ac);border-radius:12px}
+.lvl{display:block;width:100%;text-align:left;padding:12px 14px;border:0;border-radius:9px;background:transparent;color:var(--tx)}
 .lvl:hover,.lvl:focus-visible{background:var(--ac);color:#fff;outline:none}
 .lvl b{display:block;font-size:1.05rem}.lvl span{font-size:.88rem;opacity:.85}
 .top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
@@ -27,6 +28,9 @@ button{font:inherit;cursor:pointer}
 .b{padding:9px 14px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
 .b.p{background:var(--ac);color:#fff;border-color:var(--ac)}
 .link{background:none;border:0;color:var(--ac);text-decoration:underline;padding:4px 0}
+.link:disabled{color:var(--mut);text-decoration:none;cursor:default}
+.lrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 14px 10px;font-size:.88rem}
+.lrow .link{flex:none}
 .stats{display:flex;gap:10px;margin-bottom:10px}
 .stat{flex:1;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px 10px;text-align:center}
 .stat b{display:block;font-size:1.25rem}.stat span{font-size:.72rem;color:var(--mut)}
@@ -113,7 +117,7 @@ button{font:inherit;cursor:pointer}
 <section id="game" hidden>
   <div class="top"><button class="b" id="back">← Menu</button><h1 id="gt"></h1></div>
   <div class="stats">
-    <div class="stat"><b id="sc">0/0</b><span>správně</span></div>
+    <div class="stat"><b id="sc">0/0</b><span id="scl">správně</span></div>
     <div class="stat"><b id="st">0</b><span>série</span></div>
     <div class="stat"><b id="ms">0</b><span id="msl">zvládnuto</span></div>
   </div>
@@ -149,7 +153,7 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=R(0,i);[a[i]
    řetězec data:image/..., pokud má být vše v jednom souboru.
    Řádky odděluj čárkou. Funkce picStars a picDice jsou náhodné
    obrázky – smaž je ze seznamu, pokud je nechceš.
-   Po změně počtu otázek se pokrok Levelu 1 sám vynuluje.
+   Po změně počtu otázek se pokrok Levelu 1 sám vynuluje (rekord série zůstane).
    ============================================================= */
 const IMG="einstein/";
 const imgSrc=x=>/^(data:|https?:|\/)/.test(x)||x.startsWith(IMG)?x:IMG+x;
@@ -208,7 +212,7 @@ const D2=[
  ["(47 − 4) × 4 = ? + (33 − 15)",154],["(17 + ?) ÷ (23 − ?) = 4",15],["(5 − 7) × ? − (2 − 9) = 1 − (−4) × ?",1],
  ["64 ÷ ? = ? × ?",4],["27 ÷ ? = 15 − 18 ÷ ?",3]
 ];
-/* ---------- Level 2.2 – generátor příkladů ---------- */
+/* ---------- Level 2.2 – generátor příkladů (výsledek je vždy nezáporný) ---------- */
 function genEq(){
   const t=R(0,7);let a,b,c,d;
   switch(t){
@@ -219,7 +223,7 @@ function genEq(){
    case 4:a=R(20,60);b=R(1,a-1);c=R(2,12);d=R(2,12);return["("+a+" − "+b+") × ("+c+" + "+d+")",(a-b)*(c+d)];
    case 5:b=R(2,12);c=R(3,15);d=R(2,9);a=R(2,9);return[(b*c)+" ÷ "+b+" + "+d+" × "+a,c+d*a];
    case 6:a=R(3,15);b=R(3,15);return[a+"² + "+b+"²",a*a+b*b];
-   default:a=R(2,9);b=R(2,9);c=R(10,99);return[c+" + "+a+"³ − "+b+" × "+b,c+a*a*a-b*b];
+   default:a=R(2,9);c=R(10,99);b=R(2,Math.min(9,Math.floor(Math.sqrt(c+a*a*a))));return[c+" + "+a+"³ − "+b+" × "+b,c+a*a*a-b*b];
   }
 }
 
@@ -228,7 +232,7 @@ const KEY="einstein-v1";
 const mk=(n)=>({w:Array(n).fill(1),score:0,total:0,best:0});
 let P=[mk(D1.length),mk(D2.length),mk(D3.length),mk(0)];
 try{const s=JSON.parse(localStorage.getItem(KEY)||"null");
-  if(s&&Array.isArray(s)&&s.length>=3)[0,1,2,3].forEach(i=>{const n=P[i].w.length;if(s[i]&&Array.isArray(s[i].w)&&s[i].w.length===n)P[i]=s[i]})}catch(e){}
+  if(s&&Array.isArray(s)&&s.length>=3)[0,1,2,3].forEach(i=>{const n=P[i].w.length;if(s[i]&&Array.isArray(s[i].w)&&s[i].w.length===n)P[i]=s[i];else if(s[i])P[i].best=s[i].best||0})}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
 const $=id=>document.getElementById(id);
 const calc=()=>lv===1||lv===3,wt=()=>lv!==3;
@@ -237,19 +241,28 @@ let gen=0,lv=-1,cur=-1,item=null,locked=true,streak=0,val="",tmr=null,t0=0;
 function menu(){
   gen++;clearInterval(tmr);lv=-1;$("game").hidden=true;$("menu").hidden=false;
   const L=$("levels");L.innerHTML="";
-  [0,1,3,2].forEach(i=>{const l=LV[i];const b=document.createElement("button");b.className="lvl";
-    const p=P[i];b.innerHTML="<b>"+l.n+"</b><span>"+l.d+"<br>Správně: "+p.score+"/"+p.total+" · rekord série: "+p.best+"</span>";
-    b.onclick=()=>start(i);L.appendChild(b)});
+  [0,1,3,2].forEach(i=>{const l=LV[i],p=P[i];
+    const c=document.createElement("div");c.className="card";c.innerHTML='<button class="lvl"><b>'+l.n+'</b><span>'+l.d+'</span></button><div class="lrow"><span>'+(i===3?'Úspěšnost: '+rate(p)+' ('+p.score+'/'+p.total+')':'Správně: '+p.score+'/'+p.total)+' · rekord série: '+p.best+'</span><button class="link">'+(i===3?'Vynulovat rekord':'Vynulovat')+'</button></div>';
+    c.querySelector(".lvl").onclick=()=>start(i);
+    const r=c.querySelector(".link");r.setAttribute("aria-label",r.textContent+" – "+l.n);r.disabled=i===3?!p.best:!p.total&&!p.best;r.onclick=()=>resetLevel(i);
+    L.appendChild(c)});
+}
+const rate=p=>p.total?(p.score/p.total*100).toLocaleString("cs",{maximumFractionDigits:1})+" %":"–";
+/* Level 2.2: nuluje se jen rekord série, celková úspěšnost (score/total) zůstává vždy */
+const cleared=i=>i===3?{...P[3],best:0}:mk(P[i].w.length);
+function resetLevel(i){
+  if(!confirm((i===3?"Opravdu vynulovat rekord série?":"Opravdu vynulovat pokrok?")+" ("+LV[i].n+")"))return;
+  P[i]=cleared(i);save();menu();
 }
 function start(i){
   lv=i;streak=0;$("menu").hidden=true;$("game").hidden=false;$("gt").textContent=LV[i].n;
   $("cap").textContent=i===3?"Další příklad se objeví automaticky po správné odpovědi. Na každý máš 17 sekund.":i===1?"Všechny otazníky v jednom příkladu mají stejnou hodnotu. Na každý máš 17 sekund.":"Správně zodpovězené otázky se objevují méně často, chybné častěji.";
-  $("msl").textContent=i===3?"rekord série":"zvládnuto";
+  $("msl").textContent=i===3?"rekord série":"zvládnuto";$("bar").parentElement.hidden=i===3;
   render();
 }
 function stats(){
-  const p=P[lv];$("sc").textContent=p.score+"/"+p.total;$("st").textContent=streak;
-  if(!wt()){$("ms").textContent=p.best;$("bar").style.width="0"}
+  const p=P[lv];$("sc").textContent=wt()?p.score+"/"+p.total:rate(p);$("scl").textContent=wt()?"správně":"úspěšnost ("+p.score+"/"+p.total+")";$("st").textContent=streak;
+  if(!wt())$("ms").textContent=p.best;
   else{const m=p.w.filter(w=>w<.2).length;$("ms").textContent=m+"/"+p.w.length;$("bar").style.width=(m/p.w.length*100)+"%"}
 }
 function pick(){
@@ -325,7 +338,7 @@ function finish(v,kind){
   if(calc())document.querySelectorAll(".k").forEach(k=>k.disabled=true);
   else{$("in").disabled=true;$("go").disabled=true;markOpts(v,ok)}
   save();stats();
-  const n=document.createElement("button");n.className="b p nx";n.textContent="Další otázka →";n.onclick=render;$("nxw").appendChild(n);n.focus({preventScroll:true});
+  const n=document.createElement("button");n.className="b p nx";n.textContent=lv===3?"Další příklad →":"Další otázka →";n.onclick=render;$("nxw").appendChild(n);n.focus({preventScroll:true});
 }
 document.addEventListener("keydown",e=>{
   if(!calc()||$("game").hidden||locked)return;
@@ -335,7 +348,7 @@ document.addEventListener("keydown",e=>{
     key(e.key);e.preventDefault()}
 });
 $("back").onclick=menu;
-$("rsAll").onclick=()=>{if(confirm("Opravdu smazat veškerý pokrok?")){P=[mk(D1.length),mk(D2.length),mk(D3.length),mk(0)];save();menu()}};
+$("rsAll").onclick=()=>{if(confirm("Opravdu smazat veškerý pokrok? (Celková úspěšnost v Levelu 2.2 zůstane.)")){P=P.map((_,i)=>cleared(i));save();menu()}};
 menu();
 </script>
 </body>

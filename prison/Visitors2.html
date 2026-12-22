@@ -279,15 +279,16 @@ function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { va
 
 var KEY = "trenink-v1", app = document.getElementById("app"), S;
 function load() {
-  try { var d = JSON.parse(localStorage.getItem(KEY)); if (d && d.w && d.w.length === CATS.length) return d; } catch (e) {}
-  return null;
+  var best = 0;
+  try { var d = JSON.parse(localStorage.getItem(KEY)); if (d && d.w && d.w.length === CATS.length) return d; if (d) best = d.best || 0; } catch (e) {}
+  return best ? { w: CATS.map(function () { return 1; }), rounds: 0, clean: 0, best: best } : null;
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ w: S.w, rounds: S.rounds, clean: S.clean })); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify({ w: S.w, rounds: S.rounds, clean: S.clean, best: S.best })); } catch (e) {}
 }
 function start(reset) {
-  var d = (reset ? null : load()) || { w: CATS.map(function () { return 1; }), rounds: 0, clean: 0 };
-  S = { w: d.w, rounds: d.rounds, clean: d.clean, cur: -1, sel: {}, checked: false, order: [], open: false, confirmReset: false };
+  var d = (reset ? null : load()) || { w: CATS.map(function () { return 1; }), rounds: 0, clean: 0, best: 0 };
+  S = { w: d.w, rounds: d.rounds, clean: d.clean, best: d.best || 0, streak: 0, cur: -1, sel: {}, checked: false, order: [], open: false, confirmReset: false };
   next();
 }
 function pick() {
@@ -304,7 +305,7 @@ function next() {
 }
 function render() {
   var c = CATS[S.cur];
-  var h = '<div class="top"><h1>Trénink</h1><div class="stats">Kol ' + S.rounds + " · bez chyby " + S.clean + "</div></div>";
+  var h = '<div class="top"><h1>Trénink</h1><div class="stats">Kol ' + S.rounds + " · bez chyby " + S.clean + " · série " + S.streak + " · rekord série " + S.best + "</div></div>";
   h += "<div><h2>" + c.title + '</h2><p class="hint" style="margin-top:8px">' + c.hint + "</p></div>";
   h += '<div class="grid ' + (c.kind === "text" ? "text" : "") + '" id="grid">';
   S.order.forEach(function (k, pos) {
@@ -349,8 +350,8 @@ function onGo() {
     c.items.forEach(function (it, k) { if (!!S.sel[k] === !!it.y) pts++; });
     var wrong = c.items.length - pts;
     S.last = pts; S.checked = true; S.rounds++;
-    if (wrong === 0) { S.clean++; S.w[S.cur] = Math.max(0.25, S.w[S.cur] * 0.5); }
-    else { S.w[S.cur] = Math.min(16, S.w[S.cur] * 2 + wrong); }
+    if (wrong === 0) { S.clean++; S.streak++; S.best = Math.max(S.best, S.streak); S.w[S.cur] = Math.max(0.25, S.w[S.cur] * 0.5); }
+    else { S.streak = 0; S.w[S.cur] = Math.min(16, S.w[S.cur] * 2 + wrong); }
     save(); render();
     document.getElementById("go").focus();
   } else {

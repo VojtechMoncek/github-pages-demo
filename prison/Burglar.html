@@ -19,7 +19,8 @@ h2{font-size:1.1rem;margin:0 0 10px}
 button{font:inherit;cursor:pointer}
 .panel{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
 .levels{display:grid;gap:10px}
-.lvl{text-align:left;padding:14px;border-radius:12px;border:2px solid var(--ac);background:transparent;color:var(--tx)}
+.card{border:2px solid var(--ac);border-radius:12px}
+.lvl{display:block;width:100%;text-align:left;padding:12px 14px;border:0;border-radius:9px;background:transparent;color:var(--tx)}
 .lvl:hover,.lvl:focus-visible{background:var(--ac);color:#fff;outline:none}
 .lvl b{display:block;font-size:1.05rem}.lvl span{font-size:.88rem;opacity:.85}
 .top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
@@ -27,6 +28,9 @@ button{font:inherit;cursor:pointer}
 .b{padding:9px 14px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
 .b.p{background:var(--ac);color:#fff;border-color:var(--ac)}
 .link{background:none;border:0;color:var(--ac);text-decoration:underline;padding:4px 0}
+.link:disabled{color:var(--mut);text-decoration:none;cursor:default}
+.lrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 14px 10px;font-size:.88rem}
+.lrow .link{flex:none}
 .stats{display:flex;gap:10px;margin-bottom:10px}
 .stat{flex:1;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px 10px;text-align:center}
 .stat b{display:block;font-size:1.25rem}.stat span{font-size:.72rem;color:var(--mut)}
@@ -93,7 +97,7 @@ button{font:inherit;cursor:pointer}
    Řádek: ["soubor.jpg", "42"]  → obrázek + dvouciferný kód (jako text, např. "07")
    Obrázky patří do složky burglar/ vedle tohoto souboru (změníš v IMG).
    Pokud soubor neexistuje, zobrazí se zástupný obrázek s názvem souboru.
-   Po změně počtu řádků se pokrok daného levelu sám vynuluje.
+   Po změně počtu řádků se pokrok daného levelu sám vynuluje (rekord série zůstane).
    ===================================================================== */
 const IMG="burglar/";
 
@@ -142,16 +146,22 @@ const KEY="burglar-v1";
 const mk=n=>({w:Array(n).fill(1),score:0,total:0,best:0});
 let P=[mk(D1.length),mk(D2.length),mk(D3.length)];
 try{const s=JSON.parse(localStorage.getItem(KEY)||"null");
-  if(Array.isArray(s))[0,1,2].forEach(i=>{if(s[i]&&Array.isArray(s[i].w)&&s[i].w.length===LV[i].D.length)P[i]=s[i]})}catch(e){}
+  if(Array.isArray(s))[0,1,2].forEach(i=>{if(s[i]&&Array.isArray(s[i].w)&&s[i].w.length===LV[i].D.length)P[i]=s[i];else if(s[i])P[i].best=s[i].best||0})}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
 let gen=0,lv=-1,cur=-1,item=null,locked=true,streak=0,need=2,ready=false;
 
 function menu(){
   gen++;lv=-1;$("game").hidden=true;$("menu").hidden=false;
   const L=$("levels");L.innerHTML="";
-  LV.forEach((l,i)=>{const b=document.createElement("button");b.className="lvl";const p=P[i];
-    b.innerHTML="<b>"+l.n+"</b><span>"+l.d+"<br>Správně: "+p.score+"/"+p.total+" · rekord série: "+p.best+"</span>";
-    b.onclick=()=>start(i);L.appendChild(b)});
+  LV.forEach((l,i)=>{const p=P[i];
+    const c=document.createElement("div");c.className="card";c.innerHTML='<button class="lvl"><b>'+l.n+'</b><span>'+l.d+'</span></button><div class="lrow"><span>Správně: '+p.score+'/'+p.total+' · rekord série: '+p.best+'</span><button class="link">Vynulovat</button></div>';
+    c.querySelector(".lvl").onclick=()=>start(i);
+    const r=c.querySelector(".link");r.setAttribute("aria-label","Vynulovat "+l.n);r.disabled=!p.total&&!p.best;r.onclick=()=>resetLevel(i);
+    L.appendChild(c)});
+}
+function resetLevel(i){
+  if(!confirm("Opravdu vynulovat pokrok? ("+LV[i].n+")"))return;
+  P[i]=mk(LV[i].D.length);save();menu();
 }
 function start(i){
   lv=i;streak=0;need=i===1?6:2;$("menu").hidden=true;$("game").hidden=false;$("gt").textContent=LV[i].n;

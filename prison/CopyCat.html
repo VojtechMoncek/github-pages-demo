@@ -97,7 +97,7 @@ h2{
 
 .levels{
   display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+  grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));
   gap:10px
 }
 
@@ -107,29 +107,63 @@ button{
 }
 
 .lvl{
-  text-align:left;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
   padding:14px;
   border-radius:10px;
-  border:2px solid var(--acc);
-  background:transparent;
+  border:2px solid var(--acc)
+}
+
+.play{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  text-align:left;
+  padding:10px 12px;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:var(--bg);
   color:var(--ink)
 }
 
-.lvl:hover,
-.lvl:focus-visible{
+.play:hover,
+.play:focus-visible{
   background:var(--acc);
+  border-color:var(--acc);
   color:#fff;
   outline:none
 }
 
-.lvl b{
+.play b{
   display:block;
   font-size:1.1rem
 }
 
-.lvl span{
+.play span{
   font-size:.9rem;
   opacity:.85
+}
+
+.play i{
+  font-style:normal;
+  font-weight:600;
+  white-space:nowrap
+}
+
+.best{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  font-size:.9rem
+}
+
+.link:disabled{
+  color:var(--mute);
+  text-decoration:none;
+  cursor:default
 }
 
 .set{
@@ -356,14 +390,14 @@ button{
   </div>
 
   <div class="panel">
-    <h2>Nastavení</h2>
+    <h2>Společné nastavení</h2>
 
     <div class="set" id="settings"></div>
-
-    <button class="link" id="reset">
-      Obnovit výchozí hodnoty
-    </button>
   </div>
+
+  <button class="link" id="reset">
+    Obnovit výchozí hodnoty
+  </button>
 
 </section>
 
@@ -423,6 +457,10 @@ const DEFAULTS={
 };
 
 
+/*
+ * Klíče začínající názvem levelu (l1…, l2…) se zobrazí
+ * v rámečku daného levelu, ostatní ve společném nastavení.
+ */
 const DEFS=[
   ['dots','Počet bodů na obrazovce',3,40,1,''],
 
@@ -430,20 +468,20 @@ const DEFS=[
 
   ['dur','Doba svícení bodu',100,2000,50,' ms'],
 
-  ['l1Start','Level 1: počáteční délka',1,30,1,''],
-  ['l1Len','Level 1: cílová délka',1,50,1,''],
+  ['l1Start','Počáteční délka',1,30,1,''],
+  ['l1Len','Cílová délka',1,50,1,''],
 
-  ['l2Start','Level 2: počáteční délka',1,30,1,''],
-  ['l2Len','Level 2: cílová délka',1,50,1,''],
+  ['l2Start','Počáteční délka',1,30,1,''],
+  ['l2Len','Cílová délka',1,50,1,''],
 
-  ['l3Start','Level 3: počáteční délka',1,30,1,''],
-  ['l3Len','Level 3: cílová délka',1,50,1,''],
+  ['l3Start','Počáteční délka',1,30,1,''],
+  ['l3Len','Cílová délka',1,50,1,''],
 
-  ['l32Start','Level 3.2: počáteční délka',1,30,1,''],
-  ['l32Len','Level 3.2: cílová délka',1,50,1,''],
-  ['l32Chunk','Level 3.2: velikost cílové sekvence (hráč)',1,50,1,''],
-  ['l32Offset','Level 3.2: offset (program na začátku)',0,50,1,''],
-  ['l32Pause','Level 3.2: pauza (program mezi hráčem)',0,50,1,'']
+  ['l32Start','Počáteční délka',1,30,1,''],
+  ['l32Len','Cílová délka',1,50,1,''],
+  ['l32Chunk','Velikost cílové sekvence (hráč)',1,50,1,''],
+  ['l32Offset','Offset (program na začátku)',0,50,1,''],
+  ['l32Pause','Pauza (program mezi hráčem)',0,50,1,'']
 ];
 
 
@@ -499,6 +537,26 @@ const save=()=>{
     localStorage.setItem(
       'copy-cat',
       JSON.stringify(S)
+    );
+  }catch(e){}
+};
+
+
+/*
+ * Rekord levelu = nejdelší bezchybně zopakovaná sekvence.
+ * Ukládá se zvlášť, takže ho obnovení výchozích hodnot nesmaže.
+ */
+let BEST={};
+
+try{
+  BEST=JSON.parse(localStorage.getItem('copy-cat-best'))||{};
+}catch(e){}
+
+const saveBest=()=>{
+  try{
+    localStorage.setItem(
+      'copy-cat-best',
+      JSON.stringify(BEST)
     );
   }catch(e){}
 };
@@ -693,15 +751,89 @@ function playDotSound(index){
    MENU
    ========================================================= */
 
-function levelInfo(l){
+function slider([k,label,min,max,step,unit]){
 
-  let t=`${S[l.k+'Start']} → ${S[l.k+'Len']} bodů`;
+  const w=
+    document.createElement('label');
 
-  if(l.chunk){
-    t+=`<br>hráč ${S[l.k+'Chunk']} · offset ${S[l.k+'Offset']} · pauza ${S[l.k+'Pause']}`;
-  }
+  w.innerHTML=`
+    ${label}
 
-  return t;
+    <div class="row">
+
+      <input
+        type="range"
+        min="${min}"
+        max="${max}"
+        step="${step}"
+        value="${S[k]}"
+      >
+
+      <output>
+        ${S[k]}${unit}
+      </output>
+
+    </div>
+  `;
+
+  const inp=
+    w.querySelector('input');
+
+  const out=
+    w.querySelector('output');
+
+  inp.oninput=()=>{
+
+    S[k]=+inp.value;
+
+    out.textContent=
+      S[k]+unit;
+
+    save();
+
+  };
+
+  return w;
+
+}
+
+
+const defLevel=k=>
+  (/^l\d+/.exec(k)||[''])[0];
+
+
+function bestRow(l){
+
+  const w=
+    document.createElement('div');
+
+  w.className='best';
+
+  w.innerHTML=`
+    <span>Rekord: <b>${BEST[l.k]||'–'}</b></span>
+    <button class="link" aria-label="Vynulovat rekord – ${l.name}">
+      Vynulovat rekord
+    </button>
+  `;
+
+  const b=
+    w.querySelector('button');
+
+  b.disabled=!BEST[l.k];
+
+  b.onclick=()=>{
+
+    if(!confirm(`Opravdu vynulovat rekord (${l.name})?`))return;
+
+    delete BEST[l.k];
+
+    saveBest();
+
+    w.replaceWith(bestRow(l));
+
+  };
+
+  return w;
 
 }
 
@@ -710,24 +842,23 @@ function buildMenu(){
 
   $('levels').innerHTML='';
 
-
   LEVELS.forEach((l,i)=>{
+
+    const c=
+      document.createElement('div');
+
+    c.className='lvl';
+
 
     const b=
       document.createElement('button');
 
-    b.className='lvl';
-
+    b.className='play';
 
     b.innerHTML=`
-      <b>${l.name}</b>
-
-      <span>
-        ${l.desc}<br>
-        ${levelInfo(l)}
-      </span>
+      <span><b>${l.name}</b>${l.desc}</span>
+      <i>▶ Hrát</i>
     `;
-
 
     b.onclick=()=>{
 
@@ -738,87 +869,32 @@ function buildMenu(){
     };
 
 
-    $('levels').append(b);
+    const set=
+      document.createElement('div');
+
+    set.className='set';
+
+    set.append(
+      ...DEFS
+        .filter(d=>defLevel(d[0])===l.k)
+        .map(slider)
+    );
+
+
+    c.append(b,bestRow(l),set);
+
+    $('levels').append(c);
 
   });
 
 
   $('settings').innerHTML='';
 
-
-  DEFS.forEach(
-    ([k,label,min,max,step,unit])=>{
-
-      const w=
-        document.createElement('label');
-
-
-      w.innerHTML=`
-        ${label}
-
-        <div class="row">
-
-          <input
-            type="range"
-            min="${min}"
-            max="${max}"
-            step="${step}"
-            value="${S[k]}"
-          >
-
-          <output>
-            ${S[k]}${unit}
-          </output>
-
-        </div>
-      `;
-
-
-      const inp=
-        w.querySelector('input');
-
-      const out=
-        w.querySelector('output');
-
-
-      inp.oninput=()=>{
-
-        S[k]=+inp.value;
-
-        out.textContent=
-          S[k]+unit;
-
-        save();
-
-        refreshLevelText();
-
-      };
-
-
-      $('settings').append(w);
-
-    }
+  $('settings').append(
+    ...DEFS
+      .filter(d=>!defLevel(d[0]))
+      .map(slider)
   );
-
-}
-
-
-function refreshLevelText(){
-
-  document
-    .querySelectorAll('.lvl')
-    .forEach((b,i)=>{
-
-      const k=
-        LEVELS[i].k;
-
-
-      b.querySelector('span').innerHTML=`
-        ${LEVELS[i].desc}<br>
-        ${levelInfo(LEVELS[i])}
-      `;
-
-    });
 
 }
 
@@ -1307,6 +1383,10 @@ async function play(li,id){
 
   let seq=[];
 
+  let done=0;
+
+  let record=false;
+
 
   setupBoard();
 
@@ -1421,6 +1501,24 @@ async function play(li,id){
       .add('wait');
 
 
+    if(ok)done=n;
+
+
+    /*
+     * Rekord se ukládá po každém zvládnutém kole,
+     * takže platí i při odchodu uprostřed hry.
+     */
+    if(ok&&n>(BEST[k]||0)){
+
+      BEST[k]=n;
+
+      saveBest();
+
+      record=true;
+
+    }
+
+
     if(!ok){
 
       await sleep(900);
@@ -1430,8 +1528,9 @@ async function play(li,id){
         li,
         id,
         false,
-        n-1,
-        target
+        done,
+        target,
+        record
       );
 
     }
@@ -1447,7 +1546,8 @@ async function play(li,id){
         id,
         true,
         n,
-        target
+        target,
+        record
       );
 
     }
@@ -1472,7 +1572,8 @@ function end(
   id,
   win,
   done,
-  target
+  target,
+  record
 ){
 
   if(id!==run)return;
@@ -1506,6 +1607,14 @@ function end(
     `;
 
 
+  const r=
+    document.createElement('p');
+
+  r.textContent=
+    (record?'Nový rekord: ':'Rekord: ')+
+    (BEST[LEVELS[li].k]||'–');
+
+
   const a=
     document.createElement('button');
 
@@ -1537,7 +1646,7 @@ function end(
     $('back').click();
 
 
-  o.append(a,b);
+  o.append(r,a,b);
 
 
   $('board').append(o);

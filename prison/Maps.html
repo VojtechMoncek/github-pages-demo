@@ -46,7 +46,7 @@ button.p{background:var(--ac);color:#fff;border-color:var(--ac);flex:1}
 <h1>🌍 Vlajkový kvíz</h1>
 <div class="stats">
 <div class="stat"><b id="sc">0/0</b><span>správně</span></div>
-<div class="stat"><b id="st">0</b><span>série</span></div>
+<div class="stat"><b id="st">0</b><span>série (rekord <span id="bs">0</span>)</span></div>
 <div class="stat"><b id="ms">0/0</b><span>zvládnuto</span></div>
 </div>
 <div class="bar"><i id="bar"></i></div>
@@ -90,9 +90,9 @@ const D=[
 ["Nejvyšší střední délka života – 2021","Japonsko",["Francie","Švédsko","Japonsko"]]
 ];
 const KEY="vlajkovy-kviz-v1";
-let W=D.map(()=>1),score=0,total=0,streak=0,cur=-1,locked=false;
-try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.w&&s.w.length===D.length){W=s.w;score=s.score||0;total=s.total||0}}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({w:W,score,total}))}catch(e){}};
+let W=D.map(()=>1),score=0,total=0,streak=0,best=0,cur=-1,locked=false;
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s)best=s.best||0;if(s&&s.w&&s.w.length===D.length){W=s.w;score=s.score||0;total=s.total||0}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({w:W,score,total,best}))}catch(e){}};
 const $=id=>document.getElementById(id);
 const mastered=()=>W.filter(w=>w<0.2).length;
 function pick(){
@@ -104,7 +104,7 @@ function pick(){
 }
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function stats(){
-  $("sc").textContent=score+"/"+total;$("st").textContent=streak;
+  $("sc").textContent=score+"/"+total;$("st").textContent=streak;$("bs").textContent=best;
   $("ms").textContent=mastered()+"/"+D.length;
   $("bar").style.width=(mastered()/D.length*100)+"%";
 }
@@ -129,13 +129,13 @@ function answer(btn,ok){
   const c=D[cur][1];
   document.querySelectorAll(".opt").forEach(b=>{b.disabled=true;if(b.dataset.n===c)b.classList.add("ok")});
   const fb=$("fb");
-  if(ok){score++;streak++;W[cur]=Math.max(0.05,W[cur]*0.35);fb.className="fb ok";fb.textContent="Správně!"}
+  if(ok){score++;streak++;best=Math.max(best,streak);W[cur]=Math.max(0.05,W[cur]*0.35);fb.className="fb ok";fb.textContent="Správně!"}
   else{streak=0;W[cur]=Math.min(3,W[cur]*2+0.5);btn.classList.add("ko");fb.className="fb ko";fb.textContent="Správně je: "+c}
   save();stats();
   const n=document.createElement("button");n.className="b p";n.textContent="Další otázka →";n.onclick=render;
   n.style.marginTop="12px";n.style.width="100%";$("box").appendChild(n);n.focus();
 }
-$("rs").onclick=()=>{if(confirm("Opravdu smazat pokrok?")){W=D.map(()=>1);score=total=streak=0;save();render()}};
+$("rs").onclick=()=>{if(confirm("Opravdu smazat pokrok?")){W=D.map(()=>1);score=total=streak=best=0;save();render()}};
 render();
 </script>
 </body>
