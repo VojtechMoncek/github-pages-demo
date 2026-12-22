@@ -104,7 +104,7 @@ const KEY="burglar-v1";
 const mk=n=>({w:Array(n).fill(1),score:0,total:0,best:0});
 let P=[mk(D1.length),mk(D2.length),mk(D3.length)];
 try{const s=JSON.parse(localStorage.getItem(KEY)||"null");
-  if(Array.isArray(s))[0,1,2].forEach(i=>{if(s[i]&&Array.isArray(s[i].w)&&s[i].w.length===LV[i].D.length)P[i]=s[i];else if(s[i])P[i].best=s[i].best||0})}catch(e){}
+  if(Array.isArray(s))[0,1,2].forEach(i=>{if(s[i]&&Array.isArray(s[i].w)&&s[i].w.length===LV[i].D.length){P[i]=s[i];P[i].w=s[i].w.map(w=>Math.min(1,w))}else if(s[i])P[i].best=s[i].best||0})}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
 let gen=0,lv=-1,cur=-1,item=null,locked=true,streak=0,need=2,ready=false;
 
@@ -132,6 +132,8 @@ function stats(){
   if(lv===1){$("ms").textContent=p.best;$("bar").style.width="0"}
   else{const m=p.w.filter(w=>w<.2).length;$("ms").textContent=m+"/"+p.w.length;$("bar").style.width=(m/p.w.length*100)+"%"}
 }
+/* Váha 1 = nejvyšší šance: nové a chybně zodpovězené otázky. Správná odpověď váhu snižuje.
+   Chyby v jiných otázkách tak novou otázku nikdy neodsunou. */
 function pick(){
   const W=P[lv].w,idx=W.map((_,i)=>i).filter(i=>i!==cur);
   let r=Math.random()*idx.reduce((a,i)=>a+W[i],0);
@@ -181,7 +183,7 @@ function finish(kind){
   locked=true;const p=P[lv],ok=kind==="ok",fb=$("fb");
   p.total++;
   if(ok){p.score++;streak++;p.best=Math.max(p.best,streak);if(lv!==1)p.w[cur]=Math.max(.05,p.w[cur]*.35);fb.className="fb ok";fb.textContent="Správně!"}
-  else{streak=0;if(lv!==1)p.w[cur]=Math.min(3,p.w[cur]*2+.5);fb.className="fb ko";
+  else{streak=0;if(lv!==1)p.w[cur]=Math.min(1,p.w[cur]*2+.5);fb.className="fb ko";
     fb.textContent=(kind==="skip"?"":"Špatně. ")+"Správně je: "+(lv===1?item[1].match(/../g).join(" "):item[1])}
   $("in").disabled=true;if($("go"))$("go").disabled=true;
   save();stats();

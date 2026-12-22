@@ -71,10 +71,12 @@ const D=[
 ];
 const KEY="vlajkovy-kviz-v1";
 let W=D.map(()=>1),score=0,total=0,streak=0,best=0,cur=-1,locked=false;
-try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s)best=s.best||0;if(s&&s.w&&s.w.length===D.length){W=s.w;score=s.score||0;total=s.total||0}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s)best=s.best||0;if(s&&s.w&&s.w.length===D.length){W=s.w.map(w=>Math.min(1,w));score=s.score||0;total=s.total||0}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({w:W,score,total,best}))}catch(e){}};
 const $=id=>document.getElementById(id);
 const mastered=()=>W.filter(w=>w<0.2).length;
+/* Váha 1 = nejvyšší šance: nové a chybně zodpovězené otázky. Správná odpověď váhu snižuje.
+   Chyby v jiných otázkách tak novou otázku nikdy neodsunou. */
 function pick(){
   const idx=D.map((_,i)=>i).filter(i=>i!==cur);
   const sum=idx.reduce((a,i)=>a+W[i],0);
@@ -110,7 +112,7 @@ function answer(btn,ok){
   document.querySelectorAll(".opt").forEach(b=>{b.disabled=true;if(b.dataset.n===c)b.classList.add("ok")});
   const fb=$("fb");
   if(ok){score++;streak++;best=Math.max(best,streak);W[cur]=Math.max(0.05,W[cur]*0.35);fb.className="fb ok";fb.textContent="Správně!"}
-  else{streak=0;W[cur]=Math.min(3,W[cur]*2+0.5);btn.classList.add("ko");fb.className="fb ko";fb.textContent="Správně je: "+c}
+  else{streak=0;W[cur]=Math.min(1,W[cur]*2+0.5);btn.classList.add("ko");fb.className="fb ko";fb.textContent="Správně je: "+c}
   save();stats();
   const n=document.createElement("button");n.className="btn main nx";n.textContent="Další otázka →";n.onclick=render;
   $("box").appendChild(n);n.focus();

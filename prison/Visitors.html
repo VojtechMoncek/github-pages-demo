@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Visitors</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="shared.css" rel="stylesheet">
+<style>
+#app{display:flex;flex-direction:column;gap:16px}
+#app .stats,#app .hint{margin:0}
+#app h2{font-size:1.4rem;margin:0 0 8px;text-wrap:balance}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.score{flex:1 1 260px;font-weight:600}
+.score.ok{color:var(--ok)}.score.ko{color:var(--ko)}
+
+/* Položky k naklikání (oba levely) */
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.tile{position:relative;display:flex;align-items:center;gap:10px;min-width:0;min-height:56px;padding:12px 14px;
+  background:var(--card);color:var(--tx);border:2px solid var(--bd);border-radius:10px;text-align:left;transition:border-color .12s,background-color .12s}
+.tile .name{flex:1;min-width:0}
+.tile:hover:not(:disabled){border-color:var(--ac)}
+.tile:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.tile.sel{border-color:var(--ac);background:var(--acbg)}
+.tile.ok{border-color:var(--ok);background:var(--okbg)}
+.tile.ko{border-color:var(--ko);background:var(--kobg)}
+
+/* Level 2: zaškrtávací políčko, obrázkové položky */
+.box{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;border:2px solid var(--bd);background:var(--card);color:var(--onac);font-size:15px;font-weight:800;line-height:1}
+.tile.sel .box{background:var(--ac);border-color:var(--ac)}
+.tile.ok .box{background:var(--ok);border-color:var(--ok)}
+.tile.ko .box{background:var(--ko);border-color:var(--ko)}
+.tile.sel .box::after,.tile.ok .box::after{content:"✓"}
+.tile.ko .box::after{content:"✗"}
+.verdict{font-size:.78rem;font-weight:600}
+.tile.ok .verdict{color:var(--ok)}.tile.ko .verdict{color:var(--ko)}
+.pics{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.pics .tile{flex-direction:column;justify-content:center;text-align:center}
+.pics .name{flex:none}
+.pics .box{position:absolute;top:8px;right:8px}
+.flag,.avatar{display:block;max-width:100%}
+.flag{width:108px;height:72px;border-radius:4px;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+.avatar{width:72px;height:72px;border-radius:50%}
+
+/* Level 3: číslo pořadí, vyhodnocení s poznámkami */
+.num{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:2px solid var(--bd);font-size:.9rem;font-weight:800;line-height:1}
+.tile.sel .num{background:var(--ac);border-color:var(--ac);color:var(--onac)}
+.res{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.res li{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--card);border:2px solid var(--bd);border-radius:10px}
+.res div{flex:1;min-width:0}
+.res b{display:block}
+.res small{font-size:.9rem;color:var(--mut)}
+.res i{font-style:normal;font-weight:800}
+.res .ok{border-color:var(--ok);background:var(--okbg)}.res .ok i{color:var(--ok)}
+.res .ko{border-color:var(--ko);background:var(--kobg)}.res .ko i{color:var(--ko)}
+.res .exp{border-color:var(--ac);background:var(--acbg)}.res .exp i{color:var(--ac)}
+
+/* Jak často se které kolo objeví */
+details{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px 14px}
+summary{cursor:pointer;font-weight:600}
+.mrows{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) 90px 44px;gap:10px;align-items:center;font-size:.9rem}
+.meter{height:8px;border-radius:4px;background:var(--bd);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ac)}
+.mrow b{text-align:right;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<main>
+
+<section id="menu">
+  <a class="home" href="../index.html">← Zpět do menu</a>
+  <h1>👥 Visitors</h1>
+  <div class="panel">
+    <h2>Vyber level</h2>
+    <div class="levels" id="levels"></div>
+  </div>
+  <button class="link" id="rsAll">Resetovat veškerý pokrok</button>
+</section>
+
+<section id="game" hidden>
+  <div class="top"><button class="btn" id="back">← Menu</button><h1 id="gt"></h1></div>
+  <div id="app"></div>
+</section>
+
+</main>
+
+<script>
+/* =====================================================================
+   LEVEL 2 – CO DO KATEGORIE PATŘÍ
+   Položka: { n: "název", y: 1 = patří / 0 = nepatří, f: "vlajka" }
+   kind: "text" = jen text, "person" = kolečko s iniciálami,
+         "flag" = vlajka (musí být nakreslená ve FLAGS níže)
+   Nové kategorie přidávej na konec seznamu, pokrok pak zůstane zachovaný.
+   ===================================================================== */
+const CATS2 = [
+  { title: "Kdo z nich má Oscara?", hint: "Zaškrtni všechny herce, kteří Oscara získali.", kind: "person", items: [
+    { n: "Jodie Foster", y: 1 }, { n: "Tom Hanks", y: 1 }, { n: "Johnny Depp", y: 0 }, { n: "Ingrid Bergman", y: 1 },
+    { n: "Tom Cruise", y: 0 }, { n: "John Travolta", y: 0 }, { n: "Meryl Streep", y: 1 }, { n: "Glenn Close", y: 0 } ] },
+  { title: "Které jsou odrůdy jablek?", hint: "Zaškrtni všechny odrůdy jablek.", kind: "text", items: [
+    { n: "Elstar", y: 1 }, { n: "Golden Delicious", y: 1 }, { n: "Anjou", y: 0 }, { n: "Granny Smith", y: 1 },
+    { n: "Gala", y: 1 }, { n: "Gravensteiner", y: 1 }, { n: "Cox's Orange", y: 1 }, { n: "Taroco", y: 0 } ] },
+  { title: "Která města leží ve Švýcarsku?", hint: "Zaškrtni všechna švýcarská města.", kind: "text", items: [
+    { n: "Lausanne", y: 1 }, { n: "Innsbruck", y: 0 }, { n: "Vaduz", y: 0 }, { n: "Konstanz", y: 0 },
+    { n: "Annecy", y: 0 }, { n: "Colmar", y: 0 }, { n: "Bern", y: 1 }, { n: "Como", y: 0 } ] },
+  { title: "Které dílo napsal Shakespeare?", hint: "Zaškrtni všechna Shakespearova díla.", kind: "text", items: [
+    { n: "Canterburské povídky", y: 0 }, { n: "Don Quijote", y: 0 }, { n: "Hamlet", y: 1 }, { n: "Král Lear", y: 1 },
+    { n: "Othello", y: 1 }, { n: "Bídníci", y: 0 }, { n: "Tartuffe", y: 0 }, { n: "Macbeth", y: 1 } ] },
+  { title: "Které země leží v Africe?", hint: "Zaškrtni vlajky všech afrických států.", kind: "flag", items: [
+    { n: "Laos", f: "laos", y: 0 }, { n: "Ázerbájdžán", f: "azerbaijan", y: 0 }, { n: "Ghana", f: "ghana", y: 1 }, { n: "Uganda", f: "uganda", y: 1 },
+    { n: "Malawi", f: "malawi", y: 1 }, { n: "Bahamy", f: "bahamas", y: 0 }, { n: "Jihoafrická republika", f: "southafrica", y: 1 }, { n: "Burundi", f: "burundi", y: 1 } ] },
+  { title: "Kdo žil před Kristem?", hint: "Zaškrtni všechny, kdo žili před narozením Krista.", kind: "text", items: [
+    { n: "Platón", y: 1 }, { n: "Archimédés", y: 1 }, { n: "Julius Caesar", y: 1 }, { n: "Nero", y: 0 },
+    { n: "Čingischán", y: 0 }, { n: "Marcus Aurelius", y: 0 }, { n: "Kleopatra", y: 1 }, { n: "Alexandr Veliký", y: 1 } ] },
+  { title: "Které značky aut jsou německé?", hint: "Zaškrtni všechny německé automobilky.", kind: "text", items: [
+    { n: "Škoda", y: 0 }, { n: "Opel", y: 1 }, { n: "Audi", y: 1 }, { n: "Volvo", y: 0 },
+    { n: "Volkswagen", y: 1 }, { n: "BMW", y: 1 }, { n: "Porsche", y: 1 }, { n: "Mercedes", y: 1 } ] },
+  { title: "Kdo z nich je fotbalista?", hint: "Zaškrtni všechny fotbalisty.", kind: "person", items: [
+    { n: "Babe Ruth", y: 0 }, { n: "Michael B. Jordan", y: 0 }, { n: "Lionel Messi", y: 1 } ] },
+  { title: "Které země leží v Jižní Americe?", hint: "Zaškrtni vlajky všech jihoamerických států.", kind: "flag", items: [
+    { n: "Peru", f: "peru", y: 1 }, { n: "Myanmar", f: "myanmar", y: 0 }, { n: "Chile", f: "chile", y: 1 }, { n: "Arménie", f: "armenia", y: 0 },
+    { n: "Guyana", f: "guyana", y: 1 }, { n: "Ghana", f: "ghana", y: 0 }, { n: "Litva", f: "lithuania", y: 0 }, { n: "Libanon", f: "lebanon", y: 0 } ] },
+  { title: "Které země patřily do SSSR?", hint: "Zaškrtni vlajky všech zemí, které byly součástí Sovětského svazu.", kind: "flag", items: [
+    { n: "Gruzie", f: "georgia", y: 1 }, { n: "Afghánistán", f: "afghanistan", y: 0 }, { n: "Estonsko", f: "estonia", y: 1 }, { n: "Francie", f: "france", y: 0 },
+    { n: "Arménie", f: "armenia", y: 1 }, { n: "Moldavsko", f: "moldova", y: 1 }, { n: "Pákistán", f: "pakistan", y: 0 }, { n: "Uzbekistán", f: "uzbekistan", y: 1 } ] }
+];
+
+/* =====================================================================
+   LEVEL 3 – SPRÁVNÉ POŘADÍ
+   Položky piš VE SPRÁVNÉM POŘADÍ, hra je sama zamíchá. Počet je libovolný.
+   Řádek: ["název na tlačítku", "poznámka po skončení kola"]
+   Název nesmí prozradit pořadí (letopočet, hodnota... patří do poznámky).
+   Nové kategorie přidávej na konec seznamu, pokrok pak zůstane zachovaný.
+   ===================================================================== */
+const CATS3=[
+ {title:"Hustota prvků",hint:"Klikej od nejnižší hustoty po nejvyšší.",items:[
+  ["H (vodík)","0,00009 g/cm³ (plyn)"],
+  ["O (kyslík)","0,0014 g/cm³ (plyn)"],
+  ["C (uhlík)","2,27 g/cm³ (grafit), diamant 3,51 g/cm³"],
+  ["Fe (železo)","7,87 g/cm³"],
+  ["Ag (stříbro)","10,49 g/cm³"],
+  ["Pb (olovo)","11,34 g/cm³"],
+  ["U (uran)","19,1 g/cm³"],
+  ["Au (zlato)","19,3 g/cm³"]]},
+ {title:"Filmy",hint:"Klikej od nejstaršího po nejnovější.",items:[
+  ["Casablanca","1942"],
+  ["Star Wars","1977, Epizoda IV: Nová naděje"],
+  ["Jurský park","1993"],
+  ["Titanic","1997"],
+  ["Společenstvo prstenu","2001"],
+  ["Temný rytíř","2008"],
+  ["Frozen 1","2013"],
+  ["Barbie","2023"]]},
+ {title:"Rozloha ostrovů",hint:"Klikej od nejmenší rozlohy po největší.",items:[
+  ["Srí Lanka","65 600 km²"],
+  ["Irsko","84 400 km²"],
+  ["Kuba","109 900 km²"],
+  ["Nový Zéland (Jižní ostrov)","150 400 km²"],
+  ["Velká Británie","209 300 km²"],
+  ["Honšú","228 000 km²"],
+  ["Madagaskar","587 000 km²"],
+  ["Borneo","743 300 km²"]]},
+ {title:"Letní olympijské hry",hint:"Klikej od nejstarších her po nejnovější.",items:[
+  ["Stockholm","1912"],
+  ["Antverpy","1920"],
+  ["Amsterdam","1928"],
+  ["Helsinki","1952"],
+  ["Mexiko","1968"],
+  ["Barcelona","1992"],
+  ["Sydney","2000"],
+  ["Rio de Janeiro","2016"]]},
+ {title:"Počet obyvatel",hint:"Klikej od nejlidnatější země po nejméně lidnatou.",items:[
+  ["Indie","1 430 milionů"],
+  ["Mexiko","129 milionů"],
+  ["Německo","84 milionů"],
+  ["Francie","68 milionů"],
+  ["Španělsko","48 milionů"],
+  ["Kanada","41 milionů"],
+  ["Austrálie","27 milionů"],
+  ["Švédsko","10,6 milionu"]]},
+ {title:"Vynálezy",hint:"Klikej od nejstaršího po nejnovější.",items:[
+  ["Střelný prach","kolem 9. století"],
+  ["Knihtisk","kolem 1450"],
+  ["Kapesní hodiny","kolem 1510"],
+  ["Dalekohled","1608"],
+  ["Rtuťový teploměr","1714"],
+  ["Parní stroj","Wattův typ, kolem 1769"],
+  ["Telegraf","30. a 40. léta 19. století"],
+  ["Telefon","1876"]]},
+ {title:"Města od jihu",hint:"Klikej od nejjižnějšího po nejsevernější.",items:[
+  ["Melbourne","37,8° j. š."],
+  ["Kapské město","33,9° j. š."],
+  ["Rio de Janeiro","22,9° j. š."],
+  ["Dubaj","25,2° s. š."],
+  ["Nové Dillí","28,6° s. š."],
+  ["Tokio","35,7° s. š."],
+  ["Washington, D.C.","38,9° s. š."],
+  ["Madrid","40,4° s. š."]]},
+ {title:"Datum narození",hint:"Klikej od nejdříve narozené osobnosti po nejpozději narozenou.",items:[
+  ["Kleopatra VII.","69 př. n. l."],
+  ["Attila","kolem roku 406"],
+  ["Saladin","1137 nebo 1138"],
+  ["Džingischán","asi 1162"],
+  ["Johanka z Arku","kolem roku 1412"],
+  ["Kryštof Kolumbus","1451"],
+  ["Michelangelo","1475"],
+  ["Napoleon Bonaparte","1769"]]},
+ {title:"Prezidenti USA",hint:"Klikej od nejdřívějšího prezidenta po nejpozdějšího.",items:[
+  ["Thomas Jefferson","3. prezident (1801–1809)"],
+  ["Abraham Lincoln","16. prezident (1861–1865)"],
+  ["Theodore Roosevelt","26. prezident (1901–1909)"],
+  ["Dwight D. Eisenhower","34. prezident (1953–1961)"],
+  ["John F. Kennedy","35. prezident (1961–1963)"],
+  ["Jimmy Carter","39. prezident (1977–1981)"],
+  ["Ronald Reagan","40. prezident (1981–1989)"],
+  ["Barack Obama","44. prezident (2009–2017)"]]},
+ {title:"Stavby",hint:"Klikej od nejstarší po nejnovější.",items:[
+  ["Velká pyramida v Gíze","kolem 2560 př. n. l."],
+  ["Abu Simbel","kolem 1264 př. n. l. (za Ramesse II.)"],
+  ["Parthenon","447–432 př. n. l."],
+  ["Koloseum","70–80 n. l."],
+  ["Hagia Sofia","532–537 (dnešní podoba)"],
+  ["Angkor Wat","počátek 12. století"],
+  ["Machu Picchu","kolem roku 1450"],
+  ["Taj Mahal","1632–1653"]]},
+ {title:"Planety",hint:"Klikej od nejbližší ke Slunci po nejvzdálenější.",items:[
+  ["Merkur","58 milionů km od Slunce"],
+  ["Venuše","108 milionů km od Slunce"],
+  ["Země","150 milionů km od Slunce"],
+  ["Mars","228 milionů km od Slunce"],
+  ["Jupiter","778 milionů km od Slunce"],
+  ["Saturn","1,4 miliardy km od Slunce"],
+  ["Uran","2,9 miliardy km od Slunce"],
+  ["Neptun","4,5 miliardy km od Slunce"]]},
+ {title:"Délka řek",hint:"Klikej od nejdelší řeky po nejkratší.",items:[
+  ["Nil","asi 6 650 km"],
+  ["Amazonka","asi 6 400 km"],
+  ["Jang-c’-ťiang","asi 6 300 km"],
+  ["Mississippi (s Missouri)","asi 6 275 km"],
+  ["Žlutá řeka","asi 5 464 km"],
+  ["Paraná","asi 4 880 km"],
+  ["Kongo","asi 4 700 km"],
+  ["Mekong","asi 4 350 km"],
+  ["Niger","asi 4 180 km"],
+  ["Volha","asi 3 530 km"],
+  ["Indus","asi 3 180 km"],
+  ["Dunaj","asi 2 850 km"],
+  ["Ganga","asi 2 525 km"]]}
+];
+/* ===================================================================== */
+
+/* ---------- Vlajky a kolečka s iniciálami (Level 2) ---------- */
+function star(cx, cy, R, r, n) {
+  var p = [];
+  for (var i = 0; i < n * 2; i++) {
+    var a = (-90 + i * 180 / n) * Math.PI / 180, d = i % 2 ? r : R;
+    p.push((cx + d * Math.cos(a)).toFixed(2) + "," + (cy + d * Math.sin(a)).toFixed(2));
+  }
+  return p.join(" ");
+}
+function svg(inner) {
+  return '<svg class="flag" viewBox="0 0 90 60" role="img" aria-hidden="true" preserveAspectRatio="xMidYMid slice">' + inner + '</svg>';
+}
+var FLAGS = {
+  laos: function () {
+    return svg('<rect width="90" height="60" fill="#ce1126"/><rect y="15" width="90" height="30" fill="#002868"/><circle cx="45" cy="30" r="12" fill="#fff"/>');
+  },
+  azerbaijan: function () {
+    return svg('<rect width="90" height="20" fill="#00b5e2"/><rect y="20" width="90" height="20" fill="#ef3340"/><rect y="40" width="90" height="20" fill="#509e2f"/>' +
+      '<circle cx="42" cy="30" r="7" fill="#fff"/><circle cx="44.2" cy="30" r="5.6" fill="#ef3340"/><polygon points="' + star(50.5, 30, 3.4, 1.6, 8) + '" fill="#fff"/>');
+  },
+  ghana: function () {
+    return svg('<rect width="90" height="20" fill="#ce1126"/><rect y="20" width="90" height="20" fill="#fcd116"/><rect y="40" width="90" height="20" fill="#006b3f"/>' +
+      '<polygon points="' + star(45, 31, 8, 3.3, 5) + '" fill="#000"/>');
+  },
+  uganda: function () {
+    var c = ["#000", "#fcdc04", "#d90000", "#000", "#fcdc04", "#d90000"], s = "";
+    for (var i = 0; i < 6; i++) s += '<rect y="' + i * 10 + '" width="90" height="10" fill="' + c[i] + '"/>';
+    return svg(s + '<circle cx="45" cy="30" r="11" fill="#fff"/>' +
+      '<ellipse cx="44" cy="33" rx="5.5" ry="3" fill="#5a5a5a"/>' +
+      '<path d="M47.5 31 C50.5 27 50 23.5 47.5 21.5" stroke="#5a5a5a" stroke-width="1.7" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="47.6" cy="20.8" r="1.5" fill="#5a5a5a"/><path d="M46.4 19.6 L45.6 17.8 M47.4 19.3 L47.4 17.4 M48.4 19.6 L49.4 17.9" stroke="#c9a227" stroke-width=".6"/>' +
+      '<path d="M43 36 L43 40 M46 36 L46.5 40" stroke="#5a5a5a" stroke-width=".9"/>');
+  },
+  malawi: function () {
+    var rays = "";
+    for (var a = 190; a <= 350; a += 10) {
+      var r = a * Math.PI / 180;
+      rays += '<line x1="' + (45 + 10.5 * Math.cos(r)).toFixed(2) + '" y1="' + (20 + 10.5 * Math.sin(r)).toFixed(2) +
+        '" x2="' + (45 + 14.5 * Math.cos(r)).toFixed(2) + '" y2="' + (20 + 14.5 * Math.sin(r)).toFixed(2) + '" stroke="#ce1126" stroke-width="1"/>';
+    }
+    return svg('<rect width="90" height="20" fill="#000"/><rect y="20" width="90" height="20" fill="#ce1126"/><rect y="40" width="90" height="20" fill="#339e35"/>' +
+      '<path d="M35 20 A10 10 0 0 1 55 20 Z" fill="#ce1126"/>' + rays);
+  },
+  bahamas: function () {
+    return svg('<rect width="90" height="60" fill="#00778b"/><rect y="20" width="90" height="20" fill="#ffc72c"/><polygon points="0,0 40,30 0,60" fill="#000"/>');
+  },
+  southafrica: function () {
+    var y = 'M-4 -4 L30 30 L94 30 M-4 64 L30 30';
+    return svg('<rect width="90" height="30" fill="#de3831"/><rect y="30" width="90" height="30" fill="#002395"/>' +
+      '<path d="' + y + '" stroke="#fff" stroke-width="18" fill="none"/>' +
+      '<path d="' + y + '" stroke="#007a4d" stroke-width="10" fill="none"/>' +
+      '<polygon points="0,3 0,57 29,30" fill="#ffb612"/><polygon points="0,10 0,50 21,30" fill="#000"/>');
+  },
+  burundi: function () {
+    var sm = [[45, 22.5], [40, 33], [50, 33]], st = "";
+    sm.forEach(function (p) { st += '<polygon points="' + star(p[0], p[1], 3.6, 1.5, 5) + '" fill="#ce1126" stroke="#1eb53a" stroke-width=".5"/>'; });
+    return svg('<rect width="90" height="60" fill="#1eb53a"/><polygon points="0,0 90,0 45,30" fill="#ce1126"/><polygon points="0,60 90,60 45,30" fill="#ce1126"/>' +
+      '<path d="M0 0 L90 60 M0 60 L90 0" stroke="#fff" stroke-width="7"/><circle cx="45" cy="30" r="13" fill="#fff"/>' + st);
+  },
+  peru: function () {
+    return svg('<rect width="90" height="60" fill="#d91023"/><rect x="30" width="30" height="60" fill="#fff"/>');
+  },
+  myanmar: function () {
+    return svg('<rect width="90" height="20" fill="#fecb00"/><rect y="20" width="90" height="20" fill="#34b233"/><rect y="40" width="90" height="20" fill="#ea2839"/>' +
+      '<polygon points="' + star(45, 32, 17, 6.8, 5) + '" fill="#fff"/>');
+  },
+  chile: function () {
+    return svg('<rect width="90" height="30" fill="#fff"/><rect y="30" width="90" height="30" fill="#d52b1e"/><rect width="30" height="30" fill="#0039a6"/>' +
+      '<polygon points="' + star(15, 16, 9, 3.6, 5) + '" fill="#fff"/>');
+  },
+  armenia: function () {
+    return svg('<rect width="90" height="20" fill="#d90012"/><rect y="20" width="90" height="20" fill="#0033a0"/><rect y="40" width="90" height="20" fill="#f2a800"/>');
+  },
+  guyana: function () {
+    return svg('<rect width="90" height="60" fill="#009e49"/><polygon points="0,0 90,30 0,60" fill="#fff"/><polygon points="0,3.5 82,30 0,56.5" fill="#fcd116"/>' +
+      '<polygon points="0,0 45,30 0,60" fill="#000"/><polygon points="0,4.5 38,30 0,55.5" fill="#ce1126"/>');
+  },
+  lithuania: function () {
+    return svg('<rect width="90" height="20" fill="#fdb913"/><rect y="20" width="90" height="20" fill="#006a44"/><rect y="40" width="90" height="20" fill="#c1272d"/>');
+  },
+  lebanon: function () {
+    return svg('<rect width="90" height="60" fill="#ed1c24"/><rect y="15" width="90" height="30" fill="#fff"/>' +
+      '<polygon points="45,16 39.5,24 50.5,24" fill="#00a651"/><polygon points="45,20.5 37.5,30 52.5,30" fill="#00a651"/><polygon points="45,26 35.5,36 54.5,36" fill="#00a651"/>' +
+      '<rect x="43.8" y="35" width="2.4" height="6" fill="#00a651"/>');
+  },
+  georgia: function () {
+    function cross(cx, cy, l, w) {
+      return '<rect x="' + (cx - l / 2) + '" y="' + (cy - w / 2) + '" width="' + l + '" height="' + w + '" fill="#d52b1e"/>' +
+        '<rect x="' + (cx - w / 2) + '" y="' + (cy - l / 2) + '" width="' + w + '" height="' + l + '" fill="#d52b1e"/>';
+    }
+    return svg('<rect width="90" height="60" fill="#fff"/>' + cross(45, 30, 90, 14).replace('y="-', 'y="-').replace(/height="90"/, 'height="60"') +
+      cross(19, 11.5, 9, 2.6) + cross(71, 11.5, 9, 2.6) + cross(19, 48.5, 9, 2.6) + cross(71, 48.5, 9, 2.6));
+  },
+  afghanistan: function () {
+    return svg('<rect width="30" height="60" fill="#000"/><rect x="30" width="30" height="60" fill="#d32011"/><rect x="60" width="30" height="60" fill="#007a36"/>' +
+      '<circle cx="45" cy="30" r="10" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M39.5 33 A5.5 5.5 0 0 1 50.5 33 Z" fill="#fff"/>' +
+      '<rect x="40" y="33" width="10" height="3.4" fill="#fff"/><rect x="44.4" y="24" width="1.2" height="3" fill="#fff"/>');
+  },
+  france: function () {
+    return svg('<rect width="30" height="60" fill="#0055a4"/><rect x="30" width="30" height="60" fill="#fff"/><rect x="60" width="30" height="60" fill="#ef4135"/>');
+  },
+  estonia: function () {
+    return svg('<rect width="90" height="20" fill="#0072ce"/><rect y="20" width="90" height="20" fill="#000"/><rect y="40" width="90" height="20" fill="#fff"/>');
+  },
+  moldova: function () {
+    return svg('<rect width="30" height="60" fill="#0046ae"/><rect x="30" width="30" height="60" fill="#ffd200"/><rect x="60" width="30" height="60" fill="#cc092f"/>' +
+      '<path d="M39 22 L28 24 L31 30 L35 29 L33 34 L39 31 Z" fill="#b8860b"/><path d="M51 22 L62 24 L59 30 L55 29 L57 34 L51 31 Z" fill="#b8860b"/>' +
+      '<circle cx="45" cy="20" r="2.6" fill="#b8860b"/><path d="M39 23 H51 V33 Q51 39 45 41 Q39 39 39 33 Z" fill="#cc092f"/><path d="M39 32 H51 V33 Q51 39 45 41 Q39 39 39 33 Z" fill="#0046ae"/>');
+  },
+  pakistan: function () {
+    return svg('<rect width="90" height="60" fill="#01411c"/><rect width="22.5" height="60" fill="#fff"/>' +
+      '<circle cx="55" cy="31" r="14" fill="#fff"/><circle cx="59.5" cy="28.5" r="11.8" fill="#01411c"/><polygon points="' + star(65, 22, 5.2, 2.1, 5) + '" fill="#fff"/>');
+  },
+  uzbekistan: function () {
+    var st = "", rows = [[4.5, [25, 29, 33]], [9, [23, 27, 31, 35]], [13.5, [21, 25, 29, 33, 37]]];
+    rows.forEach(function (r) { r[1].forEach(function (x) { st += '<polygon points="' + star(x, r[0], 1.3, .55, 5) + '" fill="#fff"/>'; }); });
+    return svg('<rect width="90" height="19" fill="#0099b5"/><rect y="19" width="90" height="1.6" fill="#ce1126"/><rect y="20.6" width="90" height="18.8" fill="#fff"/>' +
+      '<rect y="39.4" width="90" height="1.6" fill="#ce1126"/><rect y="41" width="90" height="19" fill="#1eb53a"/>' +
+      '<circle cx="12" cy="9.5" r="6" fill="#fff"/><circle cx="14.2" cy="9.5" r="5" fill="#0099b5"/>' + st);
+  }
+};
+
+function initials(n) { return n.split(" ").map(function (w) { return w[0]; }).join("").slice(0, 2); }
+function avatar(name, i) {
+  var hues = [212, 160, 20, 280, 340, 45, 190];
+  return '<svg class="avatar" viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="36" fill="hsl(' + hues[i % hues.length] + ' 42% 36%)"/>' +
+    '<text x="36" y="45" text-anchor="middle" font-family="Bricolage Grotesque, Arial, sans-serif" font-size="26" font-weight="700" fill="#fff">' + initials(name) + '</text></svg>';
+}
+
+/* ---------- Levely ----------
+   Další level (např. Level 1) = další řádek: vlastní key, kategorie a funkce,
+   které vykreslí kolo (view) a připojí ovládání (bind). */
+const LV=[
+ {n:"Level 2 – Co patří?",d:"Zaškrtni všechny položky, které patří do dané kategorie.",key:"trenink-v1",C:CATS2,view:viewTick,bind:bindTick},
+ {n:"Level 3 – Pořadí",d:"Klikej na položky ve správném pořadí. Po kole se ukážou poznámky.",key:"visitors3-v1",C:CATS3,view:viewOrder,bind:bindOrder}
+];
+
+const $=id=>document.getElementById(id);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---------- Stav a uložení (každý level zvlášť) ---------- */
+const mk=l=>({w:l.C.map(()=>1),rounds:0,clean:0,best:0});
+const P=LV.map(l=>{
+  const p=mk(l);
+  try{const s=JSON.parse(localStorage.getItem(l.key)||"null");
+    if(s&&Array.isArray(s.w)){
+      p.best=s.best||0;
+      if(s.w.length<=p.w.length){s.w.forEach((w,i)=>p.w[i]=Math.min(1,w));p.rounds=s.rounds||0;p.clean=s.clean||0}
+    }}catch(e){}
+  return p;
+});
+const save=i=>{try{localStorage.setItem(LV[i].key,JSON.stringify(P[i]))}catch(e){}};
+
+/* lv = level, cur = kategorie, order = zamíchané položky, over = kolo je vyhodnocené */
+let lv=-1,cur=-1,order=[],over=false,streak=0,info=false;
+let sel=new Set();        /* Level 2: zaškrtnuté položky */
+let pos=0,wrong=-1;       /* Level 3: kolik je správně, index chybně kliknuté (-1 = bez chyby) */
+const cat=()=>LV[lv].C[cur];
+
+/* ---------- Menu ---------- */
+function menu(){
+  lv=-1;$("game").hidden=true;$("menu").hidden=false;$("levels").innerHTML="";
+  LV.forEach((l,i)=>{
+    const p=P[i],c=document.createElement("div");c.className="lvl";
+    c.innerHTML=`<button class="play"><span><b>${l.n}</b>${l.d}</span><i>▶ Hrát</i></button>
+      <div class="best"><span>Bez chyby: ${p.clean}/${p.rounds} · rekord série: ${p.best}</span><button class="link" aria-label="Vynulovat ${l.n}">Vynulovat</button></div>`;
+    c.querySelector(".play").onclick=()=>start(i);
+    const r=c.querySelector(".link");r.disabled=!p.rounds&&!p.best;
+    r.onclick=()=>{if(confirm(`Opravdu vynulovat pokrok? (${l.n})`)){P[i]=mk(l);save(i);menu()}};
+    $("levels").append(c);
+  });
+  scrollTo(0,0);
+}
+function start(i){
+  lv=i;cur=-1;streak=0;$("menu").hidden=true;$("game").hidden=false;$("gt").textContent=LV[i].n;
+  next();
+}
+
+/* ---------- Kolo ---------- */
+function pick(){
+  const w=P[lv].w,idx=w.map((_,i)=>i).filter(i=>i!==cur);
+  let r=Math.random()*idx.reduce((a,i)=>a+w[i],0);
+  for(const i of idx){r-=w[i];if(r<=0)return i}
+  return idx[idx.length-1];
+}
+function next(){
+  cur=pick();over=false;sel=new Set();pos=0;wrong=-1;
+  const n=cat().items.map((_,i)=>i);
+  do{order=shuffle(n)}while(order.every((x,i)=>x===i));
+  render();scrollTo(0,0);
+}
+/* miss = počet chyb. Váha 1 = nejvyšší šance: nové a chybně zodpovězené kategorie.
+   Bezchybné kolo váhu sníží. Chyby jinde tak novou kategorii nikdy neodsunou. */
+function finish(miss){
+  const p=P[lv];over=true;p.rounds++;
+  if(!miss){p.clean++;streak++;p.best=Math.max(p.best,streak);p.w[cur]=Math.max(.25,p.w[cur]*.5)}
+  else{streak=0;p.w[cur]=1}
+  save(lv);render();
+}
+function render(){
+  const p=P[lv],c=cat(),stat=(v,l)=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+  $("app").innerHTML=`<div class="stats">${stat(p.rounds,"kol")}${stat(p.clean,"bez chyby")}${stat(streak,`série (rekord ${p.best})`)}</div>
+    <div><h2>${c.title}</h2><p class="hint">${c.hint}</p></div>${LV[lv].view(c)}${chances()}`;
+  $("info").ontoggle=e=>{info=e.target.open};
+  if(over)$("go").onclick=next;else LV[lv].bind(c);
+}
+function chances(){
+  const w=P[lv].w,sum=w.reduce((a,b)=>a+b,0);
+  return `<details id="info"${info?" open":""}><summary>Jak často se které kolo objeví</summary><div class="mrows">${LV[lv].C.map((c,i)=>{
+    const x=Math.round(w[i]/sum*100);
+    return `<div class="mrow"><span>${c.title}</span><span class="meter"><i style="width:${x}%"></i></span><b>${x} %</b></div>`}).join("")}</div></details>`;
+}
+const tiles=f=>document.querySelectorAll(".tile").forEach(b=>b.onclick=()=>f(+b.dataset.k,b));
+
+/* ---------- Level 2: zaškrtávání ---------- */
+const good=(it,k)=>sel.has(k)===!!it.y;
+function viewTick(c){
+  const h=order.map((k,i)=>{
+    const it=c.items[k],on=sel.has(k),cls=(on?" sel":"")+(over?good(it,k)?" ok":" ko":"");
+    const pic=c.kind==="flag"?FLAGS[it.f]():c.kind==="person"?avatar(it.n,i):"";
+    return `<button type="button" class="tile${cls}" role="checkbox" aria-checked="${on}" aria-label="${it.n}" data-k="${k}"${over?" disabled":""}>${pic}${
+      c.kind==="flag"?"":`<span class="name">${it.n}</span>`}${over?`<span class="verdict">${it.y?"patří":"nepatří"}</span>`:""}<span class="box" aria-hidden="true"></span></button>`;
+  }).join("");
+  const n=c.items.length,x=c.items.filter(good).length;
+  const msg=over?`Správně ${x} z ${n} · tohle kolo se ${x===n?"bude objevovat méně často":"bude vracet, dokud nebude bez chyby"}`:"";
+  return `<div class="grid${c.kind==="text"?"":" pics"}">${h}</div>
+    <div class="bar"><div class="score${over?x===n?" ok":" ko":""}" role="status">${msg}</div><button type="button" class="btn main" id="go">${over?"Další otázka →":"Zkontrolovat"}</button></div>`;
+}
+function bindTick(c){
+  tiles((k,b)=>{
+    sel.has(k)?sel.delete(k):sel.add(k);
+    b.classList.toggle("sel",sel.has(k));b.setAttribute("aria-checked",sel.has(k));
+  });
+  $("go").onclick=()=>{finish(c.items.filter((it,k)=>!good(it,k)).length);$("go").focus()};
+}
+
+/* ---------- Level 3: pořadí ---------- */
+const progress=c=>`Správně ${pos} z ${c.items.length}`;
+function viewOrder(c){
+  const it=c.items;
+  if(!over)return `<div class="grid">${order.map(k=>`<button type="button" class="tile" data-k="${k}"><span class="name">${it[k][0]}</span><span class="num"></span></button>`).join("")}</div>
+    <div class="bar"><div class="score" id="msg" role="status">${progress(c)}</div></div>`;
+  const win=wrong<0;
+  const msg=win?"Výborně, celé pořadí je správně!":`Chyba: na ${pos+1}. místě má být „${it[pos][0]}“, ne „${it[wrong][0]}“.`;
+  const rows=it.map(([n,d],i)=>{
+    const [cls,m]=i<pos?["ok","✓"]:i===wrong?["ko","✗"]:i===pos?["exp","←"]:["",""];
+    return `<li class="${cls}"><span class="num">${i+1}</span><div><b>${n}</b><small>${d}</small></div><i aria-hidden="true">${m}</i></li>`;
+  }).join("");
+  return `<div class="bar"><div class="score ${win?"ok":"ko"}" role="status">${msg}</div><button type="button" class="btn main" id="go">Další otázka →</button></div>
+    <ol class="res">${rows}</ol>`;
+}
+function bindOrder(c){
+  tiles((k,b)=>{
+    if(k!==pos)wrong=k;
+    else{
+      pos++;b.classList.add("sel");b.disabled=true;b.lastChild.textContent=pos;$("msg").textContent=progress(c);
+      if(pos<c.items.length)return;
+    }
+    finish(wrong<0?0:1);scrollTo(0,0);$("go").focus({preventScroll:true});
+  });
+}
+
+$("back").onclick=menu;
+$("rsAll").onclick=()=>{if(confirm("Opravdu smazat veškerý pokrok?")){LV.forEach((l,i)=>{P[i]=mk(l);save(i)});menu()}};
+menu();
+</script>
+</body>
+</html>
