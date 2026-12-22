@@ -4,46 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Einstein</title>
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=Caveat:wght@500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link href="shared.css" rel="stylesheet">
 <style>
-:root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mut:#77756e;--bd:#dedbd2;--ok:#1d9a5b;--okbg:#e2f5ea;--ko:#d23f3f;--kobg:#fbe5e5;--ac:#2b5fd9;
-box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17171a;--card:#222226;--tx:#f0efe9;--mut:#9b9a93;--bd:#38383d;--okbg:#17382a;--kobg:#401e1e;--ac:#6f95f5}}
-:root[data-theme="dark"]{--bg:#17171a;--card:#222226;--tx:#f0efe9;--mut:#9b9a93;--bd:#38383d;--okbg:#17382a;--kobg:#401e1e;--ac:#6f95f5}
-*{box-sizing:border-box}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center}
-main{width:100%;max-width:560px;padding:20px 16px 40px}
-h1{font-size:1.6rem;margin:0 0 14px;font-weight:700}
-h2{font-size:1.1rem;margin:0 0 10px}
-button{font:inherit;cursor:pointer}
-.panel{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
-.levels{display:grid;gap:10px}
-.card{border:2px solid var(--ac);border-radius:12px}
-.lvl{display:block;width:100%;text-align:left;padding:12px 14px;border:0;border-radius:9px;background:transparent;color:var(--tx)}
-.lvl:hover,.lvl:focus-visible{background:var(--ac);color:#fff;outline:none}
-.lvl b{display:block;font-size:1.05rem}.lvl span{font-size:.88rem;opacity:.85}
-.top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-.top h1{margin:0;font-size:1.1rem;color:var(--mut);font-weight:600}
-.b{padding:9px 14px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
-.b.p{background:var(--ac);color:#fff;border-color:var(--ac)}
-.link{background:none;border:0;color:var(--ac);text-decoration:underline;padding:4px 0}
-.link:disabled{color:var(--mut);text-decoration:none;cursor:default}
-.lrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 14px 10px;font-size:.88rem}
-.lrow .link{flex:none}
-.stats{display:flex;gap:10px;margin-bottom:10px}
-.stat{flex:1;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px 10px;text-align:center}
-.stat b{display:block;font-size:1.25rem}.stat span{font-size:.72rem;color:var(--mut)}
-.bar{height:8px;background:var(--bd);border-radius:5px;overflow:hidden;margin-bottom:4px}
-.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .4s}
-.cap{font-size:.75rem;color:var(--mut);margin-bottom:16px}
-.fb{min-height:24px;margin:14px 0 0;font-weight:600;text-align:center}
-.fb.ok{color:var(--ok)}.fb.ko{color:var(--ko)}
-.nx{width:100%;margin-top:10px}
-.ans{display:flex;gap:8px;margin-top:14px}
-.ans input{flex:1;min-width:0;font:inherit;font-size:1.4rem;text-align:center;padding:10px;border-radius:10px}
-.ans .b{flex:0 0 auto}
-
 /* Level 1: list papíru */
 .paper{position:relative;background:#fffdf6;color:#27304a;border-radius:3px;padding:26px 22px 22px 56px;min-height:220px;
  box-shadow:0 1px 2px rgba(0,0,0,.2),0 8px 18px rgba(0,0,0,.14);transform:rotate(-.6deg);
@@ -73,7 +36,7 @@ button{font:inherit;cursor:pointer}
 .k.z{grid-column:span 3}
 .scr{transition:background .15s}.scr.ok{background:#8fd19e}
 .ans input.ok{background:#e2f5ea!important;border-color:#1d9a5b!important;color:#14532d!important}
-.ans input:disabled{opacity:1;-webkit-text-fill-color:currentColor}.k:disabled{opacity:.55;cursor:default}
+.k:disabled{opacity:.55;cursor:default}
 
 /* Level 3: tabule */
 .board{background:radial-gradient(ellipse at 30% 20%,#34534a,#223a32 70%);color:#f1f0e6;border:14px solid #8a5a2e;border-radius:6px;
@@ -82,9 +45,8 @@ button{font:inherit;cursor:pointer}
 .board .qt{font-family:Caveat,"Segoe Print","Comic Sans MS",cursive;font-size:2rem;line-height:1.3;font-weight:500;text-shadow:0 0 1px rgba(255,255,255,.5)}
 .ans.bd{margin-top:34px}
 .ans.bd input{background:#223a32;color:#f1f0e6;border:2px dashed #9fb5aa;font-family:Caveat,cursive;font-size:1.9rem}
-.ans.bd .b{background:#8a5a2e;border-color:#8a5a2e;color:#fff}
-.ans input:focus-visible,.k:focus-visible,.lvl:focus-visible,.b:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
-.done{opacity:.6}
+.ans.bd .btn{background:#8a5a2e;border-color:#8a5a2e;color:#fff}
+.k:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 .hint3{margin-top:18px;font-family:Caveat,"Segoe Print",cursive;font-size:1.25rem;opacity:.7}
 .opts3{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:8px}
 .opt3{display:flex;align-items:center;gap:12px;text-align:left;background:rgba(255,255,255,.06);color:#f1f0e6;border:2px solid rgba(241,240,230,.55);
@@ -96,9 +58,6 @@ button{font:inherit;cursor:pointer}
 .opt3.ok{background:rgba(123,227,162,.22);border-color:#7be3a2;color:#c8ffd9;box-shadow:0 0 14px rgba(123,227,162,.45)}
 .opt3.ko{background:rgba(255,110,110,.2);border-color:#ff8a8a;color:#ffd0d0}
 .opt3:focus-visible{outline:3px solid #ffe08a;outline-offset:2px}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.home{display:inline-block;text-decoration:none;padding:9px 14px;border-radius:10px;margin-bottom:14px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
-.home:hover{border-color:var(--ac)}.home:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -114,14 +73,14 @@ button{font:inherit;cursor:pointer}
   <button class="link" id="rsAll">Resetovat veškerý pokrok</button>
 </section>
 
-<section id="game" hidden>
-  <div class="top"><button class="b" id="back">← Menu</button><h1 id="gt"></h1></div>
+<section id="game" class="narrow" hidden>
+  <div class="top"><button class="btn" id="back">← Menu</button><h1 id="gt"></h1></div>
   <div class="stats">
     <div class="stat"><b id="sc">0/0</b><span id="scl">správně</span></div>
     <div class="stat"><b id="st">0</b><span>série</span></div>
     <div class="stat"><b id="ms">0</b><span id="msl">zvládnuto</span></div>
   </div>
-  <div class="bar"><i id="bar"></i></div>
+  <div class="prog"><i id="bar"></i></div>
   <div class="cap" id="cap"></div>
   <div id="box"></div>
   <div class="fb" id="fb"></div>
@@ -242,8 +201,8 @@ function menu(){
   gen++;clearInterval(tmr);lv=-1;$("game").hidden=true;$("menu").hidden=false;
   const L=$("levels");L.innerHTML="";
   [0,1,3,2].forEach(i=>{const l=LV[i],p=P[i];
-    const c=document.createElement("div");c.className="card";c.innerHTML='<button class="lvl"><b>'+l.n+'</b><span>'+l.d+'</span></button><div class="lrow"><span>'+(i===3?'Úspěšnost: '+rate(p)+' ('+p.score+'/'+p.total+')':'Správně: '+p.score+'/'+p.total)+' · rekord série: '+p.best+'</span><button class="link">'+(i===3?'Vynulovat rekord':'Vynulovat')+'</button></div>';
-    c.querySelector(".lvl").onclick=()=>start(i);
+    const c=document.createElement("div");c.className="lvl";c.innerHTML='<button class="play"><span><b>'+l.n+'</b>'+l.d+'</span><i>▶ Hrát</i></button><div class="best"><span>'+(i===3?'Úspěšnost: '+rate(p)+' ('+p.score+'/'+p.total+')':'Správně: '+p.score+'/'+p.total)+' · rekord série: '+p.best+'</span><button class="link">'+(i===3?'Vynulovat rekord':'Vynulovat')+'</button></div>';
+    c.querySelector(".play").onclick=()=>start(i);
     const r=c.querySelector(".link");r.setAttribute("aria-label",r.textContent+" – "+l.n);r.disabled=i===3?!p.best:!p.total&&!p.best;r.onclick=()=>resetLevel(i);
     L.appendChild(c)});
 }
@@ -300,7 +259,7 @@ function render(){
     else{cur=pick();const e=D3[cur];q=e[0];ans=e[1];html='<div class="qt">'+q+'</div>'+(e[2]?'<div class="hint3">Odpověz číslem správné možnosti.</div><div class="opts3">'+e[2].map((t,i)=>'<button type="button" class="opt3" data-n="'+(i+1)+'"><b>'+(i+1)+'</b><span>'+t+'</span></button>').join("")+'</div>':'')}
     item=[q,ans];
     const cls=lv===0?"paper":"board",ac=lv===0?"pp":"bd";
-    box.innerHTML='<div class="'+cls+'">'+html+'</div><div class="ans '+ac+'"><input id="in" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Odpověď (celé číslo)" placeholder="?"><button class="b" id="go">Nevím</button></div>';
+    box.innerHTML='<div class="'+cls+'">'+html+'</div><div class="ans '+ac+'"><input id="in" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Odpověď (celé číslo)" placeholder="?"><button class="btn" id="go">Nevím</button></div>';
     const inp=$("in");lockInput(inp);inp.focus({preventScroll:true});
     $("go").onclick=()=>{if(!locked)finish(inp.value,"skip")};
     document.querySelectorAll(".opt3").forEach(o=>o.onclick=()=>inp._add(o.dataset.n));
@@ -338,7 +297,7 @@ function finish(v,kind){
   if(calc())document.querySelectorAll(".k").forEach(k=>k.disabled=true);
   else{$("in").disabled=true;$("go").disabled=true;markOpts(v,ok)}
   save();stats();
-  const n=document.createElement("button");n.className="b p nx";n.textContent=lv===3?"Další příklad →":"Další otázka →";n.onclick=render;$("nxw").appendChild(n);n.focus({preventScroll:true});
+  const n=document.createElement("button");n.className="btn main nx";n.textContent=lv===3?"Další příklad →":"Další otázka →";n.onclick=render;$("nxw").appendChild(n);n.focus({preventScroll:true});
 }
 document.addEventListener("keydown",e=>{
   if(!calc()||$("game").hidden||locked)return;

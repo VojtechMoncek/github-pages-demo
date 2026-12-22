@@ -4,59 +4,46 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Catch</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="shared.css" rel="stylesheet">
 <style>
-:root{--bg:#f3f5f1;--card:#fff;--text:#1d2a1d;--muted:#667;--grid:#e4eadf;--snake:#2e8b3d;--head:#1b5e27;--food:#d93b3b;--accent:#2e8b3d;--line:#cfd8c9;
-box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121712;--card:#1b231b;--text:#e6efe6;--muted:#9aa89a;--grid:#233023;--snake:#4fc460;--head:#8ff09c;--food:#ff6b6b;--accent:#4fc460;--line:#334233}}
-:root[data-theme="dark"]{--bg:#121712;--card:#1b231b;--text:#e6efe6;--muted:#9aa89a;--grid:#233023;--snake:#4fc460;--head:#8ff09c;--food:#ff6b6b;--accent:#4fc460;--line:#334233}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;min-height:100vh}
-main{width:100%;max-width:520px;padding:14px;display:flex;flex-direction:column;gap:12px}
-header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-h1{font-size:1.3rem;margin:0}
-.stats{display:flex;gap:14px;font-size:.95rem;color:var(--muted)}
-.stats b{color:var(--text)}
-canvas{width:100%;margin:0 auto;background:var(--card);border:2px solid var(--line);border-radius:12px;touch-action:none;display:block}
+:root{--grid:#e3e8ec;--snake:#2e8b3d;--head:#1b5e27;--food:#d93b3b}
+@media (prefers-color-scheme:dark){:root{--grid:#1f2e3a;--snake:#4fc460;--head:#8ff09c;--food:#ff6b6b}}
+main{display:flex;flex-direction:column;gap:12px}
+main>.home{align-self:flex-start}
+main>.home,main>h1,main>.stats,main>.panel{margin:0}
+canvas{width:100%;margin:0 auto;background:var(--card);border:2px solid var(--bd);border-radius:12px;touch-action:none;display:block}
 .row{display:flex;gap:8px;flex-wrap:wrap}
-button{font:inherit;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
-button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
-.hint{font-size:.85rem;color:var(--muted);line-height:1.4}
-#panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
-#panel[hidden]{display:none}
-#panel h2{margin:0;font-size:1.05rem}
+#panel{display:flex;flex-direction:column;gap:12px}
+#panel h2{margin:0}
 .keys{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.keys label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted)}
-.keys button.listening{outline:2px solid var(--accent)}
+.keys label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--mut)}
+.keys .listening{outline:2px solid var(--ac)}
 .field{display:flex;flex-direction:column;gap:4px;font-size:.9rem}
 .field input[type=range]{width:100%}
 .check{display:flex;align-items:center;gap:8px;font-size:.9rem}
 .size{display:flex;gap:10px}
-.size label{flex:1;display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted)}
-.size input{font:inherit;width:100%;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
-.home{display:inline-block;text-decoration:none;align-self:flex-start;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text)}
-.home:hover{border-color:var(--accent)}.home:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.size label{flex:1;display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--mut)}
+.size input{font:inherit;width:100%;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
 </style>
 </head>
 <body>
-<main>
+<main class="narrow">
   <a class="home" href="../index.html" onkeydown="if(event.key==='Enter')event.stopPropagation()">← Zpět do menu</a>
-  <header>
-    <h1>🐍 Catch</h1>
-    <div class="stats">
-      <span>Skóre: <b id="score">0</b></span>
-      <span>Rekord: <b id="best">0</b></span>
-      <span>Rychlost: <b id="spd">×1.0</b></span>
-    </div>
-  </header>
+  <h1>🐍 Catch</h1>
+  <div class="stats">
+    <div class="stat"><b id="score">0</b><span>skóre</span></div>
+    <div class="stat"><b id="best">0</b><span>rekord</span></div>
+    <div class="stat"><b id="spd">×1.0</b><span>rychlost</span></div>
+  </div>
   <canvas id="c" width="480" height="480"></canvas>
   <div class="row">
-    <button class="primary" id="startBtn">Start / Pauza (mezerník)</button>
-    <button id="setBtn">⚙ Nastavení</button>
+    <button class="btn main" id="startBtn">Start / Pauza (mezerník)</button>
+    <button class="btn" id="setBtn">⚙ Nastavení</button>
   </div>
   <div class="hint">Stejný směr znovu = zrychlení · opačný směr = zpomalení · stěnami se prochází · doleva/doprava jsou prohozené (jde vypnout). Na mobilu přejeď prstem po hřišti.</div>
 
-  <section id="panel" hidden>
+  <section class="panel" id="panel" hidden>
     <h2>Nastavení</h2>
     <div class="keys" id="keys"></div>
     <label class="check"><input type="checkbox" id="swap"> Prohodit doleva a doprava</label>
@@ -76,9 +63,9 @@ button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
       <input type="range" id="base" min="3" max="14" step="1">
     </div>
     <div class="row">
-      <button id="resetKeys">Výchozí klávesy</button>
-      <button id="resetAll">Obnovit vše</button>
-      <button class="primary" id="closeBtn">Hotovo</button>
+      <button class="btn" id="resetKeys">Výchozí klávesy</button>
+      <button class="btn" id="resetAll">Obnovit vše</button>
+      <button class="btn main" id="closeBtn">Hotovo</button>
     </div>
   </section>
 </main>
@@ -192,9 +179,9 @@ button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
     if (msg) {
       const my = CH / 2, mx = CW / 2, fs = Math.max(12, Math.min(28, CW / 17));
       ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, my - fs * 1.8, CW, fs * 3.6);
-      ctx.fillStyle = '#fff'; ctx.font = 'bold ' + fs + 'px system-ui,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff'; ctx.font = 'bold ' + fs + 'px "Bricolage Grotesque",system-ui,sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(msg, mx, my);
-      ctx.font = (fs * 0.57) + 'px system-ui,sans-serif';
+      ctx.font = (fs * 0.57) + 'px "Bricolage Grotesque",system-ui,sans-serif';
       ctx.fillText(state === 'over' ? 'Mezerníkem začni znovu' : 'Mezerník = start / pauza', mx, my + fs);
     }
   }
@@ -206,7 +193,7 @@ button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
     const box = $('keys'); box.innerHTML = '';
     Object.keys(NAMES).forEach(a => {
       const l = document.createElement('label'); l.textContent = NAMES[a];
-      const b = document.createElement('button'); b.textContent = pretty(cfg.keys[a]);
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = pretty(cfg.keys[a]);
       b.onclick = () => { listening = a; renderKeys(); box.querySelectorAll('button')[Object.keys(NAMES).indexOf(a)].textContent = 'Stiskni klávesu…'; box.querySelectorAll('button')[Object.keys(NAMES).indexOf(a)].classList.add('listening'); };
       l.appendChild(b); box.appendChild(l);
     });
@@ -265,6 +252,7 @@ button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
   });
 
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+  document.fonts.ready.then(draw);
   reset();
 })();
 </script>
