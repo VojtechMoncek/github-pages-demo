@@ -53,11 +53,14 @@ button{font:inherit;cursor:pointer}
 .over h2{font-size:1.6rem;margin:0}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.pad{transition:none}}
+.home{display:inline-block;text-decoration:none;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.home:hover{border-color:var(--acc)}.home:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 </style>
 </head>
 <body>
 <main>
 <section id="menu">
+  <a class="home" href="../index.html">← Zpět do menu</a>
   <h1>Music</h1>
   <div class="panel"><h2>Vyber level</h2><div class="levels" id="levels"></div></div>
   <div class="panel"><h2>Nastavení</h2>
