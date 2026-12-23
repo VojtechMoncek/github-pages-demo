@@ -55,6 +55,18 @@
 .res .ko{border-color:var(--ko);background:var(--kobg)}.res .ko i{color:var(--ko)}
 .res .exp{border-color:var(--ac);background:var(--acbg)}.res .exp i{color:var(--ac)}
 
+/* Fotky (jen některé kategorie) */
+.photo{display:block;object-fit:cover;border-radius:6px;background:var(--bd)}
+.tile .photo{width:100%;aspect-ratio:3/2}
+.pics .photo+.name{margin:auto 0}
+.pics .num{position:absolute;top:18px;right:20px;background:var(--card)}
+.res .photo{flex:none;width:84px;height:56px}
+.cred{font-size:.85rem}
+.cred ul{margin:10px 0 0;padding-left:18px}
+.cred li{margin:4px 0}
+.cred a{color:var(--ac)}
+.cred p{margin:10px 0 0;color:var(--mut)}
+
 /* Jak často se které kolo objeví */
 details{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px 14px}
 summary{cursor:pointer;font-weight:600}
@@ -215,14 +227,24 @@ const CATS3=[
   ["Ronald Reagan","40. prezident (1981–1989)"],
   ["Barack Obama","44. prezident (2009–2017)"]]},
  {title:"Stavby",hint:"Klikej od nejstarší po nejnovější.",items:[
-  ["Velká pyramida v Gíze","kolem 2560 př. n. l."],
-  ["Abu Simbel","kolem 1264 př. n. l. (za Ramesse II.)"],
-  ["Parthenon","447–432 př. n. l."],
-  ["Koloseum","70–80 n. l."],
-  ["Hagia Sofia","532–537 (dnešní podoba)"],
-  ["Angkor Wat","počátek 12. století"],
-  ["Machu Picchu","kolem roku 1450"],
-  ["Taj Mahal","1632–1653"]]},
+  ["Velká pyramida v Gíze","kolem 2560 př. n. l.","giza"],
+  ["Abu Simbel","kolem 1264 př. n. l. (za Ramesse II.)","abusimbel"],
+  ["Parthenon","447–432 př. n. l.","parthenon"],
+  ["Koloseum","70–80 n. l.","koloseum"],
+  ["Hagia Sofia","532–537 (dnešní podoba)","hagiasofia"],
+  ["Angkor Wat","počátek 12. století","angkorwat"],
+  ["Machu Picchu","kolem roku 1450","machupicchu"],
+  ["Taj Mahal","1632–1653","tajmahal"]],
+  /* autoři fotek v img/ – licence vyžadují jejich uvedení: [stavba, autor, licence, adresa licence, soubor na Wikimedia Commons] */
+  credits:[
+  ["Velká pyramida v Gíze","Douwe C. van der Zee","CC BY-SA 4.0","by-sa/4.0","Great_Pyramid_of_Giza_-_Pyramid_of_Khufu.jpg"],
+  ["Abu Simbel","Olaf Tausch","volné dílo","","Gro%C3%9Fer_Tempel_(Abu_Simbel)_31.jpg"],
+  ["Parthenon","Steve Swayne","CC BY 2.0","by/2.0","The_Parthenon_in_Athens.jpg"],
+  ["Koloseum","FeaturedPics","CC BY-SA 4.0","by-sa/4.0","Colosseo_2020.jpg"],
+  ["Hagia Sofia","Arild Vågen","CC BY-SA 3.0","by-sa/3.0","Hagia_Sophia_Mars_2013.jpg"],
+  ["Angkor Wat","Bjørn Christian Tørrissen","CC BY-SA 4.0","by-sa/4.0","Angkor_Wat.jpg"],
+  ["Machu Picchu","Martin St-Amant (S23678)","CC BY-SA 3.0","by-sa/3.0","80_-_Machu_Picchu_-_Juin_2009_-_edit.jpg"],
+  ["Taj Mahal","Yann, úprava King of Hearts","CC BY-SA 3.0","by-sa/3.0","Taj_Mahal,_Agra,_India_edit3.jpg"]]},
  {title:"Planety",hint:"Klikej od nejbližší ke Slunci po nejvzdálenější.",items:[
   ["Merkur","58 milionů km od Slunce"],
   ["Venuše","108 milionů km od Slunce"],
@@ -470,7 +492,7 @@ function viewTick(c){
     const it=c.items[k],on=sel.has(k),cls=(on?" sel":"")+(over?good(it,k)?" ok":" ko":"");
     const pic=c.kind==="flag"?FLAGS[it.f]():c.kind==="person"?avatar(it.n,i):"";
     return `<button type="button" class="tile${cls}" role="checkbox" aria-checked="${on}" aria-label="${it.n}" data-k="${k}"${over?" disabled":""}>${pic}${
-      c.kind==="flag"?"":`<span class="name">${it.n}</span>`}${over?`<span class="verdict">${it.y?"patří":"nepatří"}</span>`:""}<span class="box" aria-hidden="true"></span></button>`;
+      c.kind==="flag"&&!over?"":`<span class="name">${it.n}</span>`}${over?`<span class="verdict">${it.y?"patří":"nepatří"}</span>`:""}<span class="box" aria-hidden="true"></span></button>`;
   }).join("");
   const n=c.items.length,x=c.items.filter(good).length;
   const msg=over?`Správně ${x} z ${n} · tohle kolo se ${x===n?"bude objevovat méně často":"bude vracet, dokud nebude bez chyby"}`:"";
@@ -487,18 +509,21 @@ function bindTick(c){
 
 /* ---------- Level 3: pořadí ---------- */
 const progress=c=>`Správně ${pos} z ${c.items.length}`;
+const photo=f=>f?`<img class="photo" src="img/${f}.jpg" alt="">`:"";
+const credits=c=>c.credits?`<details class="cred"><summary>Zdroje fotografií</summary><ul>${c.credits.map(([n,a,l,u,f])=>
+  `<li><a href="https://commons.wikimedia.org/wiki/File:${f}" target="_blank" rel="noopener">${n}</a> – ${a}, ${u?`<a href="https://creativecommons.org/licenses/${u}/" target="_blank" rel="noopener">${l}</a>`:l}</li>`).join("")}</ul><p>Fotografie z Wikimedia Commons, zmenšené a na dlaždicích oříznuté.</p></details>`:"";
 function viewOrder(c){
   const it=c.items;
-  if(!over)return `<div class="grid">${order.map(k=>`<button type="button" class="tile" data-k="${k}"><span class="name">${it[k][0]}</span><span class="num"></span></button>`).join("")}</div>
-    <div class="bar"><div class="score" id="msg" role="status">${progress(c)}</div></div>`;
+  if(!over)return `<div class="grid${it[0][2]?" pics":""}">${order.map(k=>`<button type="button" class="tile" data-k="${k}">${photo(it[k][2])}<span class="name">${it[k][0]}</span><span class="num"></span></button>`).join("")}</div>
+    <div class="bar"><div class="score" id="msg" role="status">${progress(c)}</div></div>${credits(c)}`;
   const win=wrong<0;
   const msg=win?"Výborně, celé pořadí je správně!":`Chyba: na ${pos+1}. místě má být „${it[pos][0]}“, ne „${it[wrong][0]}“.`;
-  const rows=it.map(([n,d],i)=>{
+  const rows=it.map(([n,d,f],i)=>{
     const [cls,m]=i<pos?["ok","✓"]:i===wrong?["ko","✗"]:i===pos?["exp","←"]:["",""];
-    return `<li class="${cls}"><span class="num">${i+1}</span><div><b>${n}</b><small>${d}</small></div><i aria-hidden="true">${m}</i></li>`;
+    return `<li class="${cls}"><span class="num">${i+1}</span>${photo(f)}<div><b>${n}</b><small>${d}</small></div><i aria-hidden="true">${m}</i></li>`;
   }).join("");
   return `<div class="bar"><div class="score ${win?"ok":"ko"}" role="status">${msg}</div><button type="button" class="btn main" id="go">Další otázka →</button></div>
-    <ol class="res">${rows}</ol>`;
+    <ol class="res">${rows}</ol>${credits(c)}`;
 }
 function bindOrder(c){
   tiles((k,b)=>{
