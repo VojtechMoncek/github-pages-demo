@@ -45,8 +45,100 @@
   outline-offset:3px
 }
 
-.board.wait .dot{
+.board.wait .dot,
+.board.wait + .xbtn{
   cursor:default
+}
+
+/* Level 4: tlačítko pro cizí body a svítící strany obrazovky */
+.xbtn{
+  flex:none;
+  align-self:center;
+
+  width:clamp(60px,16vmin,88px);
+  aspect-ratio:1;
+
+  border:3px solid var(--ac);
+  border-radius:12px;
+
+  background:var(--card);
+  color:var(--tx);
+
+  font-size:2rem;
+  font-weight:800;
+  line-height:1;
+
+  touch-action:manipulation
+}
+
+.xbtn.ok{
+  box-shadow:0 0 0 4px var(--good)
+}
+
+.xbtn.bad{
+  box-shadow:0 0 0 5px var(--miss)
+}
+
+.xbtn:focus-visible{
+  outline:3px solid var(--ac);
+  outline-offset:3px
+}
+
+/*
+ * Měkká záře uprostřed strany v barvě skrytého bodu (--h).
+ */
+.side{
+  --h:0;
+  --at:50% 50%;
+  --deep:clamp(90px,26vmin,220px);
+
+  position:absolute;
+  z-index:1;
+
+  background:radial-gradient(
+    farthest-side at var(--at),
+    hsl(var(--h) 100% 62%/.85),
+    hsl(var(--h) 100% 62%/.55) 25%,
+    hsl(var(--h) 100% 62%/.25) 55%,
+    hsl(var(--h) 100% 62%/.07) 80%,
+    transparent
+  );
+
+  opacity:0;
+  pointer-events:none;
+
+  transition:opacity .25s
+}
+
+.side.lit{
+  opacity:1;
+  transition-duration:.12s
+}
+
+.side.top,
+.side.bottom{
+  left:25%;
+  right:25%;
+  height:var(--deep)
+}
+
+.side.left,
+.side.right{
+  top:25%;
+  bottom:25%;
+  width:var(--deep)
+}
+
+.side.top{top:0;--at:50% 0}
+.side.bottom{bottom:0;--at:50% 100%}
+.side.left{left:0;--at:0 50%}
+.side.right{right:0;--at:100% 50%}
+
+/* lišta a ✕ zůstávají nad září */
+.full .bar,
+.xbtn{
+  position:relative;
+  z-index:2
 }
 </style>
 </head>
@@ -95,6 +187,13 @@
 
   <div class="board" id="board"></div>
 
+  <button class="xbtn" id="x" aria-label="Není to můj bod" hidden>✕</button>
+
+  <div class="side top" id="top"></div>
+  <div class="side right" id="right"></div>
+  <div class="side bottom" id="bottom"></div>
+  <div class="side left" id="left"></div>
+
 </section>
 
 </main>
@@ -124,7 +223,12 @@ const DEFAULTS={
   l32Len:20,
   l32Chunk:3,
   l32Offset:0,
-  l32Pause:6
+  l32Pause:6,
+
+  l4Start:1,
+  l4Len:20,
+  l4Total:9,
+  l4Mine:4
 };
 
 
@@ -133,7 +237,7 @@ const DEFAULTS={
  * v rámečku daného levelu, ostatní ve společném nastavení.
  */
 const DEFS=[
-  ['dots','Počet bodů na obrazovce',3,40,1,''],
+  ['dots','Počet bodů na obrazovce (mimo Level 4)',3,40,1,''],
 
   ['gap','Prodleva mezi rozsvícením',100,2000,50,' ms'],
 
@@ -152,7 +256,12 @@ const DEFS=[
   ['l32Len','Cílová délka',1,50,1,''],
   ['l32Chunk','Velikost cílové sekvence (hráč)',1,50,1,''],
   ['l32Offset','Offset (program na začátku)',0,50,1,''],
-  ['l32Pause','Pauza (program mezi hráčem)',0,50,1,'']
+  ['l32Pause','Pauza (program mezi hráčem)',0,50,1,''],
+
+  ['l4Start','Počáteční délka',1,30,1,''],
+  ['l4Len','Cílová délka',1,50,1,''],
+  ['l4Total','Počet všech bodů',3,40,1,''],
+  ['l4Mine','Počet mých (viditelných) bodů',1,40,1,'']
 ];
 
 
@@ -182,8 +291,31 @@ const LEVELS=[
     desc:'Jako Level 3, ale body střídavě mačká program a hráč.',
     fresh:true,
     chunk:true
+  },
+
+  {
+    k:'l4',
+    name:'Level 4.1',
+    desc:'Vidíš jen své body. Za cizí bod blikne strana obrazovky a ty mačkáš ✕. Sekvence roste po jednom bodu.',
+    hidden:true
+  },
+
+  {
+    k:'l4',
+    best:'l42',
+    name:'Level 4.2',
+    desc:'Jako Level 4.1, ale sekvence se v každém kole úplně změní.',
+    fresh:true,
+    hidden:true
   }
 ];
+
+
+/*
+ * Levely se stejným k sdílejí rámeček a nastavení,
+ * rekord má každý vlastní (best, jinak k).
+ */
+const bestKey=l=>l.best||l.k;
 
 
 let S={...DEFAULTS};
@@ -422,6 +554,9 @@ function playDotSound(index){
    MENU
    ========================================================= */
 
+const sliders={};
+
+
 function slider([k,label,min,max,step,unit]){
 
   const w=
@@ -453,12 +588,29 @@ function slider([k,label,min,max,step,unit]){
   const out=
     w.querySelector('output');
 
-  inp.oninput=()=>{
+  const show=v=>{
 
-    S[k]=+inp.value;
+    S[k]=v;
+
+    inp.value=v;
 
     out.textContent=
-      S[k]+unit;
+      v+unit;
+
+  };
+
+  sliders[k]=show;
+
+  inp.oninput=()=>{
+
+    show(+inp.value);
+
+    /*
+     * Level 4: mých bodů nemůže být víc než všech.
+     */
+    if(k==='l4Total'&&S.l4Mine>S.l4Total)sliders.l4Mine(S.l4Total);
+
+    if(k==='l4Mine'&&S.l4Total<S.l4Mine)sliders.l4Total(S.l4Mine);
 
     save();
 
@@ -481,7 +633,7 @@ function bestRow(l){
   w.className='best';
 
   w.innerHTML=`
-    <span>Rekord: <b>${BEST[l.k]||'–'}</b></span>
+    <span>Rekord: <b>${BEST[bestKey(l)]||'–'}</b></span>
     <button class="link" aria-label="Vynulovat rekord – ${l.name}">
       Vynulovat rekord
     </button>
@@ -490,13 +642,13 @@ function bestRow(l){
   const b=
     w.querySelector('button');
 
-  b.disabled=!BEST[l.k];
+  b.disabled=!BEST[bestKey(l)];
 
   b.onclick=()=>{
 
     if(!confirm(`Opravdu vynulovat rekord (${l.name})?`))return;
 
-    delete BEST[l.k];
+    delete BEST[bestKey(l)];
 
     saveBest();
 
@@ -515,12 +667,6 @@ function buildMenu(){
 
   LEVELS.forEach((l,i)=>{
 
-    const c=
-      document.createElement('div');
-
-    c.className='lvl';
-
-
     const b=
       document.createElement('button');
 
@@ -538,6 +684,24 @@ function buildMenu(){
       start(i);
 
     };
+
+
+    /*
+     * Další varianta téhož levelu: přidá se do rámečku nad nastavení.
+     */
+    if(i&&LEVELS[i-1].k===l.k){
+
+      $('levels').lastChild.lastChild.before(b,bestRow(l));
+
+      return;
+
+    }
+
+
+    const c=
+      document.createElement('div');
+
+    c.className='lvl';
 
 
     const set=
@@ -683,9 +847,64 @@ function layout(n){
 
 let run=0;
 
+/*
+ * Prvky bodů podle čísla bodu.
+ * Cizí (skryté) body v Levelu 4 mají místo prvku null.
+ */
 let dots=[];
 
+/*
+ * Strana obrazovky, která svítí za skrytý bod.
+ * Losuje se na začátku hry a pak se nemění.
+ */
+let sides=[];
+
+const SIDES=['top','right','bottom','left'];
+
+const X=-1;   // stisk tlačítka ✕
+
 let clickHandler=null;
+
+
+/*
+ * Barva bodu podle jeho čísla.
+ */
+const hue=i=>
+  Math.round((i*137.5)%360);
+
+
+/*
+ * Rozsvítí nebo zhasne bod, u skrytého bodu jeho stranu obrazovky.
+ */
+const light=(i,on)=>{
+
+  const e=
+    dots[i]||$(sides[i]);
+
+  if(!e)return;
+
+  if(on)e.style.setProperty('--h',hue(i));
+
+  e.classList.toggle('lit',on);
+
+};
+
+
+const sidesOff=()=>
+  SIDES.forEach(
+    k=>$(k).classList.remove('lit')
+  );
+
+
+$('x').onclick=()=>{
+
+  initAudio();
+
+  if(clickHandler){
+    clickHandler(X);
+  }
+
+};
 
 
 function start(i){
@@ -727,9 +946,47 @@ $('back').onclick=()=>{
    VYTVOŘENÍ BODŮ
    ========================================================= */
 
-function setupBoard(){
+function setupBoard(L){
 
   const b=$('board');
+
+
+  const total=
+    L.hidden?S.l4Total:S.dots;
+
+
+  /*
+   * Čísla bodů, které hráč vidí.
+   * V Levelu 4 náhodný výběr, jinak všechny.
+   */
+  let mine=
+    [...Array(total).keys()];
+
+  if(L.hidden){
+
+    while(mine.length>S.l4Mine){
+
+      mine.splice(
+        Math.floor(Math.random()*mine.length),
+        1
+      );
+
+    }
+
+  }
+
+
+  sides=Array.from(
+    {length:total},
+    ()=>SIDES[Math.floor(Math.random()*4)]
+  );
+
+  sidesOff();
+
+
+  $('x').hidden=!L.hidden;
+
+  $('x').classList.remove('ok','bad');
 
 
   b.innerHTML='';
@@ -741,10 +998,16 @@ function setupBoard(){
     pts,
     size,
     H
-  }=layout(S.dots);
+  }=layout(mine.length);
 
 
-  dots=pts.map((p,i)=>{
+  dots=Array(total).fill(null);
+
+
+  pts.forEach((p,j)=>{
+
+    const i=mine[j];
+
 
     const e=
       document.createElement('button');
@@ -771,13 +1034,13 @@ function setupBoard(){
 
     e.style.setProperty(
       '--h',
-      Math.round((i*137.5)%360)
+      hue(i)
     );
 
 
     e.setAttribute(
       'aria-label',
-      'Bod '+(i+1)
+      'Bod '+(j+1)
     );
 
 
@@ -799,7 +1062,7 @@ function setupBoard(){
     b.append(e);
 
 
-    return e;
+    dots[i]=e;
 
   });
 
@@ -824,11 +1087,11 @@ const randSeq=n=>{
 
       x=
         Math.floor(
-          Math.random()*S.dots
+          Math.random()*dots.length
         );
 
     }while(
-      S.dots>1 &&
+      dots.length>1 &&
       x===s[i-1]
     );
 
@@ -847,6 +1110,9 @@ const randSeq=n=>{
    UŽIVATELŮV TAH
    ========================================================= */
 
+let sideTimer=0;
+
+
 function waitInput(seq,from,to,id){
 
   return new Promise(res=>{
@@ -864,18 +1130,39 @@ function waitInput(seq,from,to,id){
       if(id!==run)return;
 
 
+      const want=seq[idx];
+
+      const hidden=!dots[want];
+
+
       /*
        * Při kliknutí zazní tón konkrétního bodu.
        *
        * Stejný tón zazněl už při jeho rozsvícení.
+       * Tlačítko ✕ zahraje tón bodu, který je na řadě.
        */
 
-      playDotSound(i);
+      playDotSound(i===X?want:i);
 
 
-      if(i===seq[idx]){
+      if(i===X?hidden:i===want){
 
-        const e=dots[i];
+        if(hidden){
+
+          light(want,true);
+
+          clearTimeout(sideTimer);
+
+          sideTimer=setTimeout(sidesOff,250);
+
+          SIDES.forEach(k=>{
+            if(k!==sides[want])$(k).classList.remove('lit');
+          });
+
+        }
+
+
+        const e=hidden?$('x'):dots[i];
 
 
         e.classList.add('ok');
@@ -909,9 +1196,21 @@ function waitInput(seq,from,to,id){
         clickHandler=null;
 
 
-        dots[i].classList.add('bad');
+        clearTimeout(sideTimer);
 
-        dots[seq[idx]].classList.add('lit');
+        sidesOff();
+
+
+        (i===X?$('x'):dots[i]).classList.add('bad');
+
+
+        /*
+         * Ukáže, co mělo být správně.
+         */
+
+        light(want,true);
+
+        if(hidden)$('x').classList.add('ok');
 
 
         res(false);
@@ -991,11 +1290,11 @@ async function answerPhase(li,seq,n,target,id){
 
         playDotSound(i);
 
-        dots[i].classList.add('lit');
+        light(i,true);
 
         await sleep(S.dur);
 
-        dots[i].classList.remove('lit');
+        light(i,false);
 
         await sleep(S.gap);
 
@@ -1059,7 +1358,7 @@ async function play(li,id){
   let record=false;
 
 
-  setupBoard();
+  setupBoard(LEVELS[li]);
 
 
   await sleep(500);
@@ -1133,17 +1432,13 @@ async function play(li,id){
       playDotSound(i);
 
 
-      dots[i]
-        .classList
-        .add('lit');
+      light(i,true);
 
 
       await sleep(S.dur);
 
 
-      dots[i]
-        .classList
-        .remove('lit');
+      light(i,false);
 
 
       await sleep(S.gap);
@@ -1179,9 +1474,12 @@ async function play(li,id){
      * Rekord se ukládá po každém zvládnutém kole,
      * takže platí i při odchodu uprostřed hry.
      */
-    if(ok&&n>(BEST[k]||0)){
+    const bk=
+      bestKey(LEVELS[li]);
 
-      BEST[k]=n;
+    if(ok&&n>(BEST[bk]||0)){
+
+      BEST[bk]=n;
 
       saveBest();
 
@@ -1250,6 +1548,9 @@ function end(
   if(id!==run)return;
 
 
+  sidesOff();
+
+
   const o=
     document.createElement('div');
 
@@ -1283,7 +1584,7 @@ function end(
 
   r.textContent=
     (record?'Nový rekord: ':'Rekord: ')+
-    (BEST[LEVELS[li].k]||'–');
+    (BEST[bestKey(LEVELS[li])]||'–');
 
 
   const a=
@@ -1347,14 +1648,18 @@ addEventListener('resize',()=>{
     }
 
 
+    const shown=
+      dots.filter(Boolean);
+
+
     const {
       pts,
       size,
       H
-    }=layout(dots.length);
+    }=layout(shown.length);
 
 
-    dots.forEach((e,i)=>{
+    shown.forEach((e,i)=>{
 
       e.style.left=
         pts[i][0]+'%';
