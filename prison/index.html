@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prison Island</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="shared.css" rel="stylesheet">
+<style>
+.games{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:10px}
+.game{display:flex;flex-direction:column;gap:12px;height:100%;padding:16px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);text-decoration:none}
+.game:hover{border-color:var(--ac);background:var(--acbg)}
+.game:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.game b{font-size:1.1rem;font-weight:800;line-height:1.3}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.tag{padding:2px 10px;border-radius:999px;font-size:.78rem;font-weight:600}
+.praha{background:#fde6d2;color:#83400a}
+.ostrava{background:#dde7fc;color:#1f489a}
+.enschede{background:#d9f2e4;color:#14603a}
+@media (prefers-color-scheme:dark){
+  .praha{background:#4a2c14;color:#ffc794}
+  .ostrava{background:#1d3260;color:#b3cbff}
+  .enschede{background:#153f2b;color:#8fe3b5}
+}
+</style>
+</head>
+<body>
+<main>
+  <a class="home" href="../index.html">← Hlavní stránka</a>
+  <h1>🏝️ Prison Island</h1>
+  <ul class="games" id="games"></ul>
+</main>
+<script>
+/* =====================================================================
+   MINIHRY – [ikona, název, soubor, města, kde se hra opravdu hraje]
+   P = Praha, O = Ostrava, E = Enschede
+   ===================================================================== */
+const GAMES=[
+ ["🐱","Copy cat","CopyCat.html","POE"],
+ ["📸","Tilt","Tilt.html","POE"],
+ ["🐍","Catch","Catch.html","OE"],
+ ["🌍","Maps","Maps.html","POE"],
+ ["🧠","Einstein","Einstein.html","POE"],
+ ["🕵️","The Burglar","Burglar.html","POE"],
+ ["🎵","Muuuuusic","Music.html","E"],
+ ["👥","Visitors","Visitors.html","OE"],
+ ["🎛️","The Hub","Hub.html","E"]
+];
+const CITY={P:["Praha","praha"],O:["Ostrava","ostrava"],E:["Enschede","enschede"]};
+/* ===================================================================== */
+document.getElementById("games").innerHTML=GAMES.map(([icon,name,file,cities])=>
+  `<li><a class="game" href="${file}"><b>${icon} ${name}</b><span class="tags">${[...cities].map(c=>`<span class="tag ${CITY[c][1]}">${CITY[c][0]}</span>`).join(" ")}</span></a></li>`).join("");
+</script>
+</body>
+</html>
