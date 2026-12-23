@@ -36,6 +36,18 @@
 .legend .on{box-shadow:none;border-color:var(--good)}
 .legend .given{outline-color:var(--tx);outline-offset:1px;width:14px;margin:0 2px}
 
+/* Žebříček po dokončení kola */
+.lead{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;align-items:start;margin-top:16px}
+.lead table{width:100%;border-collapse:collapse;font-size:.85rem;font-variant-numeric:tabular-nums}
+.lead caption{text-align:left;font-weight:800;padding:4px 8px}
+.lead td{padding:4px 8px;border-top:1px solid var(--bd);white-space:nowrap}
+.lead td:last-child{text-align:right;color:var(--mut)}
+.lead .me td{background:var(--ac);color:var(--onac);font-weight:600}
+.lead .gap td{border-top:3px double var(--mut)}
+.lead p{grid-column:1/-1;margin:0;text-align:center;font-size:.8rem;color:var(--mut)}
+@media (max-width:420px){.lead{gap:8px}.lead td,.lead caption{padding:4px}.lead table{font-size:.78rem}}
+@media (max-width:350px){.lead{grid-template-columns:1fr}}
+
 /* Učení: čtyři vzory */
 .pats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px;margin:14px 0}
 .pat{border:1px solid var(--bd);border-radius:12px;padding:14px;background:var(--bg)}
@@ -79,7 +91,8 @@
       <button class="btn main nx" id="go" hidden>Další kolo →</button>
     </div>
   </div>
-  <div class="legend">
+  <div class="lead" id="lead" hidden></div>
+  <div class="legend" id="legend">
     <span><i class="dot on"></i>zapnuto</span><span><i class="dot off"></i>vypnuto</span>
     <span><i class="dot un"></i>neznámé</span><span><i class="dot given"></i>zadané (nejde přepnout)</span>
   </div>
@@ -116,13 +129,33 @@ const rnd=n=>Math.floor(Math.random()*n);
 const rule=g=>g.same.join(" = ")+" ≠ "+g.diff;
 const matrix=cell=>"<span></span>"+COLS.map(c=>`<span>${c}</span>`).join("")+ROWS.map(r=>`<span>${r}</span>`+COLS.map(c=>cell(r+c)).join("")).join("");
 
-/* ---------- Uložení: jen dokončená kola (n = počet, sum = součet časů v ms) ---------- */
-const KEY="hub-time-v1",mk=()=>({n:0,sum:0,best:null});
-let P=mk();
+/* ---------- Uložení: jen dokončená kola ----------
+   n = počet, sum = součet časů v ms, list = jednotlivá kola (t = čas v ms, d = kdy skončilo) */
+const KEY="hub-time-v1",mk=()=>({n:0,sum:0,best:null,list:[]});
+let P=mk(),me=null;
 try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.n>0)P=s}catch(e){}
+/* starší záznam bez seznamu: z dřívějších kol je známý jen nejlepší čas, datum chybí (d = 0) */
+if(!Array.isArray(P.list))P.list=[{t:P.best,d:0}];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
 /* minuty:sekundy.desetiny */
 const fmt=ms=>{const t=Math.floor(ms/100);return Math.floor(t/600)+":"+String(Math.floor(t/10)%60).padStart(2,"0")+"."+t%10};
+
+/* ---------- Žebříček ---------- */
+/* pořadí času v seznamu (stejné časy mají stejné pořadí) a kola ze stejného měsíce */
+const rank=(e,l)=>1+l.filter(x=>x.t<e.t).length;
+const month=d=>{const x=new Date(d);return x.getFullYear()*12+x.getMonth()};
+const thisMonth=()=>P.list.filter(x=>x.d&&month(x.d)===month(me.d));
+const nth=n=>(n===1?"":n+". ")+"nejrychlejší";
+/* 5 nejlepších a případně pod nimi aktuální pokus */
+function table(title,l){
+  const a=l.slice().sort((x,y)=>x.t-y.t),i=a.indexOf(me);
+  const row=(e,c)=>`<tr class="${e===me?"me ":""}${c}"><td>${rank(e,l)}.</td><td>${fmt(e.t)}</td><td>${e.d?new Date(e.d).toLocaleDateString("cs-CZ"):"dříve"}</td></tr>`;
+  return `<table><caption>${title}</caption>${a.slice(0,5).map(e=>row(e,"")).join("")}${i>4?row(me,i>5?"gap":""):""}</table>`;
+}
+function lead(){
+  const old=P.n-P.list.length;
+  $("lead").innerHTML=table("Celkem",P.list)+table("Tento měsíc",thisMonth())+(old>0?`<p>Starší kola bez uloženého času (${old}) v pořadí nejsou.</p>`:"");
+}
 
 /* ---------- Generátor: řešení + jeden zadaný kruh z každé skupiny ---------- */
 function deal(){
@@ -149,7 +182,7 @@ function play(){show("game");next()}
 function next(){
   ({sol,given}=deal());now={};done=false;
   given.forEach(k=>now[k]=sol[k]);
-  $("fb").textContent="";$("go").hidden=true;
+  $("fb").textContent="";$("go").hidden=$("lead").hidden=true;$("legend").hidden=false;
   draw();records();
   t0=performance.now();clearInterval(timer);timer=setInterval(tick,100);tick();
 }
@@ -170,10 +203,10 @@ function press(k){
 }
 function win(t){
   done=true;clearInterval(timer);
-  const rec=P.n&&t<P.best;
-  P.n++;P.sum+=t;P.best=P.best===null?t:Math.min(P.best,t);save();records();
+  me={t,d:Date.now()};P.list.push(me);P.n++;P.sum+=t;P.best=P.best===null?t:Math.min(P.best,t);save();records();
   $("tm").textContent=fmt(t);
-  $("fb").textContent=`Správně! Čas ${fmt(t)}${rec?" – nový rekord!":""}`;
+  $("fb").textContent=`Správně! ${fmt(t)} – ${nth(rank(me,P.list))} čas celkem, ${nth(rank(me,thisMonth()))} tento měsíc`;
+  lead();$("lead").hidden=false;$("legend").hidden=true;
   $("go").hidden=false;$("go").focus({preventScroll:true});
 }
 

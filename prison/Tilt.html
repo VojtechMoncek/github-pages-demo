@@ -67,6 +67,15 @@ select.bad{border-color:var(--bad)}
 #final .grid{flex:1 1 66%}
 #frec{flex:none;text-align:center;font-size:13px;color:var(--mut)}
 #frec b{color:var(--acc)}
+#frec .rk{color:var(--tx);font-size:15px;margin-bottom:2px}
+.lead{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;align-content:start;align-items:start;max-width:640px;width:100%;margin:0 auto}
+.lead table{width:100%;border-collapse:collapse;font-size:13px}
+.lead caption{text-align:left;font-weight:700;padding:2px 6px}
+.lead td{padding:2px 6px;border-top:1px solid var(--line);white-space:nowrap}
+.lead td:last-child{text-align:right;color:var(--mut)}
+.lead .me td{background:var(--acc);color:#1c1f22;font-weight:700}
+.lead .gap td{border-top:3px double var(--mut)}
+.lead p{grid-column:1/-1;margin:0;text-align:center;font-size:12px;color:var(--mut)}
 #prog{flex:none;position:relative;height:clamp(16px,3vh,24px);background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
 #progbar{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--ok);transition:width .25s}
 #progtxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 var(--cfs) "Courier New",monospace;color:var(--tx);text-shadow:0 0 3px #000,0 0 3px #000}
@@ -362,22 +371,45 @@ const fmt=ms=>{
   return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
 };
 
-/* Statistika režimu Final – počítají se jen dokončené hry (n = počet, sum = součet časů v ms) */
+/* Statistika režimu Final – počítají se jen dokončené hry (n = počet, sum = součet časů v ms,
+   list = jednotlivé hry: t = čas v ms, d = kdy skončila) */
 const FKEY="tilt-final-v1";
-let FR={n:0,sum:0,best:null,moves:null};
+let FR={n:0,sum:0,best:null,moves:null,list:[]},fCur=null;
 try{const s=JSON.parse(localStorage.getItem(FKEY)||"null");if(s&&s.n>0)FR=s;}catch(e){}
+/* starší záznam bez seznamu: z dřívějších her je známý jen nejlepší čas, datum chybí (d = 0) */
+if(!Array.isArray(FR.list))FR.list=[{t:FR.best,d:0}];
 
 function fRecord(){
   const t=fEnd-fT0;
   FR.n++;
   FR.sum+=t;
+  fCur={t,d:fEnd};
+  FR.list.push(fCur);
   if(FR.best===null||t<FR.best)FR.best=t;
   if(FR.moves===null||fMoves<FR.moves)FR.moves=fMoves;
   try{localStorage.setItem(FKEY,JSON.stringify(FR));}catch(e){}
 }
 
+/* pořadí času v seznamu (stejné časy mají stejné pořadí) a hry ze stejného měsíce */
+const fRank=(e,l)=>1+l.filter(x=>x.t<e.t).length;
+const fMonth=d=>{const x=new Date(d);return x.getFullYear()*12+x.getMonth();};
+const fThisMonth=()=>FR.list.filter(x=>x.d&&fMonth(x.d)===fMonth(fCur.d));
+
+/* žebříček po dokončení: 5 nejlepších a případně pod nimi aktuální pokus */
+function fTable(title,l){
+  const a=l.slice().sort((x,y)=>x.t-y.t),i=a.indexOf(fCur);
+  const row=(e,c)=>`<tr class="${e===fCur?"me ":""}${c}"><td>${fRank(e,l)}.</td><td>${fmt(e.t)}</td><td>${e.d?new Date(e.d).toLocaleDateString("cs-CZ"):"dříve"}</td></tr>`;
+  return `<table><caption>${title}</caption>${a.slice(0,5).map(e=>row(e,"")).join("")}${i>4?row(fCur,i>5?"gap":""):""}</table>`;
+}
+function fLead(){
+  const old=FR.n-FR.list.length;
+  return `<div class="lead">${fTable("Celkem",FR.list)}${fTable("Tento měsíc",fThisMonth())}${old>0?`<p>Starší hry bez uloženého času (${old}) v pořadí nejsou.</p>`:""}</div>`;
+}
+
 function fRecStat(){
-  $("frec").innerHTML=FR.n?`Nejlepší čas <b>${fmt(FR.best)}</b> · Nejméně tahů <b>${FR.moves}</b> · Průměrný čas <b>${fmt(FR.sum/FR.n)}</b> (dokončeno: ${FR.n})`:"Zatím žádná dokončená hra";
+  const nth=n=>n===1?"nejrychlejší":`<b>${n}.</b> nejrychlejší`;
+  const rk=fDone?`<div class="rk"><b>${fmt(fCur.t)}</b> – ${nth(fRank(fCur,FR.list))} čas celkem, ${nth(fRank(fCur,fThisMonth()))} tento měsíc</div>`:"";
+  $("frec").innerHTML=rk+(FR.n?`Nejlepší čas <b>${fmt(FR.best)}</b> · Nejméně tahů <b>${FR.moves}</b> · Průměrný čas <b>${fmt(FR.sum/FR.n)}</b> (dokončeno: ${FR.n})`:"Zatím žádná dokončená hra");
 }
 
 function fProgress(){
@@ -397,6 +429,7 @@ const solved=()=>fOrder.every((p,i)=>p===CELLS[i]);
 /* popisky 0-9: pořadí osob je náhodné v každé hře, nick/jméno se přelosuje po každém tahu */
 function drawLabels(){
   const L=$("flabels");
+  if(fDone){L.innerHTML=fLead();return;}   /* hotovo: místo popisků žebříček */
   L.textContent="";
   LBL.forEach((p,i)=>{
     const d=document.createElement("div");
