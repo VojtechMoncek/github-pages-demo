@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Hub</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="shared.css" rel="stylesheet">
+<style>
+/* Mřížka 4×4 s popisky řádků a sloupců (hra i učení) */
+.mx{display:grid;grid-template-columns:1.4rem repeat(4,minmax(0,1fr));gap:10px;align-items:center;justify-items:center;font-weight:600}
+
+/* Hra: mřížka vlevo, panely s tlačítky vpravo (na mobilu pod sebou) */
+.play2{display:grid;gap:12px;align-items:start}
+.board{background:var(--board);color:#c9d6e0;border-radius:14px;padding:12px 18px 18px 10px;width:100%;max-width:280px;margin:0 auto}
+.dot{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;border-radius:50%;border:3px solid #7d92a3;color:#c9d6e0;font-size:1.3rem;font-weight:800;line-height:1}
+.dot.un{border-style:dashed}
+.dot.un::before{content:"?"}
+.dot.on{background:var(--good);border-color:var(--good);box-shadow:0 0 14px rgba(61,220,151,.6)}
+.dot.off{background:#05090d}
+.dot.given{outline:2px solid #fff;outline-offset:2px}
+
+.pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pad{display:flex;flex-direction:column;gap:8px;padding:8px;background:var(--card);border:1px solid var(--bd);border-radius:12px;text-align:center}
+.pad .btn{padding:8px 0;font-weight:600;touch-action:manipulation;background:var(--bg)}
+.pad .btn:disabled{opacity:.4}
+@media (min-width:640px){
+  .play2{grid-template-columns:1fr 1fr;gap:16px}
+  .board{max-width:340px}
+}
+
+.stat b{font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin:14px 0 0;color:var(--mut);font-size:.85rem}
+.legend span{display:flex;align-items:center;gap:8px}
+.legend .dot{flex:none;width:18px;border-width:2px;font-size:.65rem;border-color:#7d92a3;color:var(--tx)}
+.legend .on{box-shadow:none;border-color:var(--good)}
+.legend .given{outline-color:var(--tx);outline-offset:1px;width:14px;margin:0 2px}
+
+/* Učení: čtyři vzory */
+.pats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px;margin:14px 0}
+.pat{border:1px solid var(--bd);border-radius:12px;padding:14px;background:var(--bg)}
+.pat .mx{gap:4px;max-width:240px;margin:0 auto}
+.cell{display:grid;place-items:center;width:100%;aspect-ratio:3/2;border-radius:4px;border:1px solid var(--bd);background:var(--card);font-weight:800}
+.rule{margin:12px 0 0;text-align:center;font-weight:800}
+</style>
+</head>
+<body>
+<main>
+
+<section id="menu">
+  <a class="home" href="../index.html">← Zpět do menu</a>
+  <h1>🎛️ The Hub</h1>
+  <div class="panel">
+    <h2>Vyber režim</h2>
+    <div class="levels">
+      <div class="lvl">
+        <button class="play" id="goPlay"><span><b>Hrát</b>Podle čtyř zadaných kruhů urči co nejrychleji zbylých dvanáct.</span><i>▶ Hrát</i></button>
+        <div class="best"><span id="rec"></span><button class="link" id="rs">Vynulovat</button></div>
+      </div>
+      <div class="lvl">
+        <button class="play" id="goLearn"><span><b>Učit se</b>Čtyři vzory, podle kterých se kruhy řídí.</span><i>📖 Učit se</i></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="game" hidden>
+  <div class="top"><button class="btn back">← Menu</button><h1>The Hub</h1></div>
+  <div class="stats">
+    <div class="stat"><b id="tm">0:00.0</b><span>čas</span></div>
+    <div class="stat"><b id="bs">–</b><span>nejlepší čas</span></div>
+    <div class="stat"><b id="av">–</b><span>průměrný čas</span></div>
+  </div>
+  <div class="play2">
+    <div class="board"><div class="mx" id="board"></div></div>
+    <div>
+      <div class="pads" id="pads"></div>
+      <div class="fb ok" id="fb" role="status"></div>
+      <button class="btn main nx" id="go" hidden>Další kolo →</button>
+    </div>
+  </div>
+  <div class="legend">
+    <span><i class="dot on"></i>zapnuto</span><span><i class="dot off"></i>vypnuto</span>
+    <span><i class="dot un"></i>neznámé</span><span><i class="dot given"></i>zadané (nejde přepnout)</span>
+  </div>
+</section>
+
+<section id="learn" hidden>
+  <div class="top"><button class="btn back">← Menu</button><h1>Učit se</h1></div>
+  <div class="panel">
+    <h2>Čtyři vzory</h2>
+    <div>Mřížka se dělí na čtyři skupiny po čtyřech kruzích. V každé skupině jsou tři kruhy (stejná barva) ve stejném stavu a čtvrtý (jiná barva, ≠) v opačném. Na začátku znáš z každé skupiny právě jeden kruh, takže zbylé tři z něj jdou odvodit.</div>
+    <div class="pats" id="pats"></div>
+    <button class="btn main nx" id="learnPlay">▶ Hrát</button>
+  </div>
+</section>
+
+</main>
+<script>
+/* =====================================================================
+   PRAVIDLA – čtyři skupiny, dohromady pokrývají celou mřížku.
+   same = kruhy ve stejném stavu, diff = kruh v opačném stavu,
+   c = barvy v učení [same, diff] a barva textu na nich
+   ===================================================================== */
+const G=[
+ {same:["B4","C4","D1"],diff:"A3",c:[["#00ff00","#000"],["#00ffff","#000"]]},
+ {same:["A2","B1","C1"],diff:"D4",c:[["#990000","#fff"],["#ff0000","#fff"]]},
+ {same:["A1","B3","D3"],diff:"C2",c:[["#ffff00","#000"],["#ff9900","#000"]]},
+ {same:["A4","C3","D2"],diff:"B2",c:[["#0000ff","#fff"],["#ff00ff","#000"]]}
+];
+/* ===================================================================== */
+
+const ROWS=["A","B","C","D"],COLS=[1,2,3,4],ALL=ROWS.flatMap(r=>COLS.map(c=>r+c));
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+const rule=g=>g.same.join(" = ")+" ≠ "+g.diff;
+const matrix=cell=>"<span></span>"+COLS.map(c=>`<span>${c}</span>`).join("")+ROWS.map(r=>`<span>${r}</span>`+COLS.map(c=>cell(r+c)).join("")).join("");
+
+/* ---------- Uložení: jen dokončená kola (n = počet, sum = součet časů v ms) ---------- */
+const KEY="hub-time-v1",mk=()=>({n:0,sum:0,best:null});
+let P=mk();
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.n>0)P=s}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
+/* minuty:sekundy.desetiny */
+const fmt=ms=>{const t=Math.floor(ms/100);return Math.floor(t/600)+":"+String(Math.floor(t/10)%60).padStart(2,"0")+"."+t%10};
+
+/* ---------- Generátor: řešení + jeden zadaný kruh z každé skupiny ---------- */
+function deal(){
+  const sol={},given=[];
+  for(const g of G){
+    const v=rnd(2)===1;
+    g.same.forEach(k=>sol[k]=v);sol[g.diff]=!v;
+    given.push([...g.same,g.diff][rnd(4)]);
+  }
+  return {sol,given};
+}
+
+/* ---------- Hra ---------- */
+let sol={},given=[],now={},done=true,t0=0,timer=0;
+const word=k=>k in now?now[k]?"zapnuto":"vypnuto":"neznámé";
+
+function show(id){for(const s of ["menu","game","learn"])$(s).hidden=s!==id;scrollTo(0,0)}
+function menu(){
+  clearInterval(timer);done=true;   /* rozehrané kolo se nepočítá */
+  $("rec").innerHTML=P.n?`Nejlepší čas <b>${fmt(P.best)}</b> · průměrný <b>${fmt(P.sum/P.n)}</b> (dokončeno: ${P.n})`:"Zatím žádné dokončené kolo";
+  $("rs").disabled=!P.n;show("menu");
+}
+function play(){show("game");next()}
+function next(){
+  ({sol,given}=deal());now={};done=false;
+  given.forEach(k=>now[k]=sol[k]);
+  $("fb").textContent="";$("go").hidden=true;
+  draw();records();
+  t0=performance.now();clearInterval(timer);timer=setInterval(tick,100);tick();
+}
+const tick=()=>{$("tm").textContent=fmt(performance.now()-t0)};
+function records(){$("bs").textContent=P.n?fmt(P.best):"–";$("av").textContent=P.n?fmt(P.sum/P.n):"–"}
+function draw(){
+  for(const k of ALL){
+    const d=$("d"+k),b=$("b"+k),fix=given.includes(k),label=`${k}: ${word(k)}${fix?", zadané":""}`;
+    d.className="dot "+(k in now?now[k]?"on":"off":"un")+(fix?" given":"");
+    d.setAttribute("aria-label",label);b.setAttribute("aria-label",label);b.disabled=fix||done;
+  }
+}
+/* Kontrola po každém stisku. Chybné řešení se nijak neohlásí, hraje se dál, dokud není všechno správně. */
+function press(k){
+  now[k]=!now[k];
+  if(ALL.every(k=>now[k]===sol[k]))win(performance.now()-t0);
+  draw();
+}
+function win(t){
+  done=true;clearInterval(timer);
+  const rec=P.n&&t<P.best;
+  P.n++;P.sum+=t;P.best=P.best===null?t:Math.min(P.best,t);save();records();
+  $("tm").textContent=fmt(t);
+  $("fb").textContent=`Správně! Čas ${fmt(t)}${rec?" – nový rekord!":""}`;
+  $("go").hidden=false;$("go").focus({preventScroll:true});
+}
+
+$("board").innerHTML=matrix(k=>`<div id="d${k}" role="img"></div>`);
+$("pads").innerHTML=ROWS.map(r=>`<div class="pad" role="group" aria-label="Panel ${r}"><b>${r}</b>${COLS.map(c=>`<button class="btn" id="b${r+c}">${r+c}</button>`).join("")}</div>`).join("");
+/* první stisk zapne, každý další přepíná zapnuto/vypnuto */
+ALL.forEach(k=>$("b"+k).onclick=()=>press(k));
+$("go").onclick=next;
+
+/* ---------- Učení ---------- */
+$("pats").innerHTML=G.map(g=>`<div class="pat"><div class="mx">${matrix(k=>{
+  const i=g.same.includes(k)?0:g.diff===k?1:-1;
+  return i<0?'<div class="cell"></div>':`<div class="cell" style="background:${g.c[i][0]};color:${g.c[i][1]}">${i?"≠":"="}</div>`})}</div><p class="rule">${rule(g)}</p></div>`).join("");
+
+$("goPlay").onclick=$("learnPlay").onclick=play;
+$("goLearn").onclick=()=>show("learn");
+document.querySelectorAll(".back").forEach(b=>b.onclick=menu);
+$("rs").onclick=()=>{if(confirm("Opravdu vynulovat časy?")){P=mk();save();menu()}};
+menu();
+</script>
+</body>
+</html>
