@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="cs"><head><meta charset="utf-8"><title>Kaktusárna</title>
-<meta name="claude:search" content="Editor 2D spritů kaktusů skládaných z geometrických tvarů. Generuje kaktus ze seedu, nastavuje trny a barvy, ke každé velikosti vytvoří zdravou variantu, dvě úrovně suché a dvě shnilé, dospělý kaktus i kvetoucí, a vše exportuje do PNG a ZIP. Generátor herních spritů, cactus sprite generator.">
+<meta name="claude:search" content="Editor 2D spritů kaktusů a sukulentů skládaných z geometrických tvarů. Generuje rostlinu ze seedu, nastavuje trny a barvy, ke každé velikosti vytvoří zdravou variantu, dvě úrovně suché a dvě shnilé, dospělý kaktus i kvetoucí, a vše exportuje do PNG a ZIP. Generátor herních spritů, cactus sprite generator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -21,7 +21,7 @@ header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;p
 h1{font-size:24px;line-height:1;margin:0 8px 0 0}header .gap{flex:1}
 #name{flex:0 1 150px;width:100px}
 aside{border-right:1px solid var(--rule);display:flex;flex-direction:column}
-nav{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--rule)}
+nav{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--rule)}
 nav button{border:0;border-radius:0;background:none;border-bottom:3px solid transparent;padding:0}nav button[aria-selected=true]{border-color:var(--hot);color:var(--hot)}
 #panel{overflow-y:auto;padding:16px;flex:1}
 #panel h2{font-size:17px;margin:22px 0 10px}#panel h2:first-child{margin-top:0}
@@ -29,22 +29,23 @@ nav button{border:0;border-radius:0;background:none;border-bottom:3px solid tran
 .row.wide{grid-template-columns:118px minmax(0,1fr)}.row output{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;color:var(--soft)}
 input[type=range]{accent-color:var(--hot);width:100%;height:28px;margin:0}input[type=checkbox]{accent-color:var(--hot);width:22px;height:22px;margin:0}
 input[type=color]{width:100%;height:36px;padding:2px;border:1px solid var(--rule);border-radius:8px;background:var(--field)}
-select{width:100%}.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.pals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.pals button{display:flex;padding:0;overflow:hidden;border-width:2px}.pals i{flex:1;height:38px}.pals i:first-child{flex:3}.pals [aria-pressed=true]{border-color:var(--hot)}.note{color:var(--soft);font-size:14px;margin:6px 0}
+select{width:100%}.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.pals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.pals button{display:flex;padding:0;overflow:hidden;border-width:2px}.pals i{flex:1;height:38px}.pals i:first-child{flex:3}.pals [aria-pressed=true]{border-color:var(--hot)}.row.wide select{width:100%}#fit{display:grid;grid-template-columns:1.4fr 1fr repeat(4,1fr);gap:2px 6px;text-align:center;font-variant-numeric:tabular-nums}#fit span,#fit b{padding:6px 0}#fit .yes{background:var(--field);border-radius:6px;font-weight:500}#fit .no{color:var(--soft)}.note{color:var(--soft);font-size:14px;margin:6px 0}
 </style>
 <div class="app">
 <header><h1>Kaktusárna</h1><input type="text" id="name" aria-label="Název kaktusu" maxlength="60">
-<button class="main" id="rnd">Náhodný kaktus</button><button id="undo">Zpět</button><button id="redo">Vpřed</button><span class="gap"></span>
+<button class="main" id="rnd">Náhodný kaktus</button><button id="undo">Zpět</button><button id="redo">Vpřed</button><button id="reset">Tovární nastavení</button><span class="gap"></span>
 <button class="main" id="zip">Stáhnout ZIP</button><claude-share></claude-share><claude-comment></claude-comment></header>
 <aside><nav role="tablist" id="tabs"></nav><div id="panel" role="tabpanel"></div></aside>
 <style>
-main{display:grid;grid-template-rows:minmax(0,1fr) auto}
+main{display:grid;grid-template-rows:minmax(0,1fr) auto auto}
+#player{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 16px;border-top:1px solid var(--rule)}#player select{width:auto}#player label{display:flex;align-items:center;gap:8px}#play{min-width:92px}#speed{width:110px}
 #stage{position:relative;background:linear-gradient(var(--sand) 82%,var(--ground) 82%);overflow:hidden}
 #stage.check{background:repeating-conic-gradient(#8a8a8a 0 25%,#a6a6a6 0 50%) 0 0/24px 24px}#stage.white{background:#fff}#stage.black{background:#111}
 #big{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #stage .bar{position:absolute;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
-.bar>*{pointer-events:auto;background:var(--bg)!important;border-radius:8px}.bar select{width:auto}.bar p{margin:0;padding:9px 12px}
-#msg{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;margin:0;width:max-content;max-width:90%}
-#sheet{overflow:auto;max-height:52vh;padding:8px 16px 12px;border-top:1px solid var(--rule)}
+.bar>*{pointer-events:auto;background:var(--bg)!important;border-radius:8px}.bar select{width:auto}.bar p{margin:0;padding:9px 12px}.bar p.bad{background:var(--hot)!important;color:var(--onhot)}
+#msg{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;margin:0;width:max-content;max-width:90%}
+#sheet{overflow:auto;max-height:48vh;padding:8px 16px 12px;border-top:1px solid var(--rule)}
 #grid{display:grid;gap:4px;align-items:center;width:max-content;min-width:100%;justify-content:start}
 #grid button{padding:0;min-height:0;border:2px solid transparent;background:var(--sand);line-height:0}#grid button[aria-pressed=true]{border-color:var(--hot)}
 #grid canvas{width:clamp(56px,9vh,92px);height:clamp(56px,9vh,92px)}#grid span{font-size:14px;color:var(--soft);text-align:center}#grid span.st{text-align:left;padding-right:10px}
@@ -53,6 +54,7 @@ main{display:grid;grid-template-rows:minmax(0,1fr) auto}
 </style>
 <main><div id="stage"><canvas id="big" tabindex="0" aria-label="Náhled kaktusu, části lze vybírat a přetahovat"></canvas>
 <div class="bar"><p id="info"></p><select id="back" aria-label="Pozadí náhledu"><option value="">Poušť</option><option value="check">Šachovnice</option><option value="white">Bílá</option><option value="black">Černá</option></select></div><p id="msg" role="status" hidden></p></div>
+<div id="player"><button id="play" aria-pressed="false">Přehrát</button><select id="anim" aria-label="Animace"></select><label>Rychlost <input type="range" id="speed" min="0.5" max="4" step="0.5" value="1.5"></label><label><input type="checkbox" id="wind"> Vítr</label></div>
 <div id="sheet"><div id="grid"></div></div></main>
 </div>
 <input type="file" id="file" accept=".json,application/json" hidden>
@@ -73,7 +75,7 @@ const stateRows = s => [R(s + '.strength', 'Síla zbarvení', pc), R(s + '.shrin
 const thornRows = s => [T('Trny'), K(s + '.thornColor', 'Barva'), R(s + '.thornDrop', 'Opadané', pc), R(s + '.thornLen', 'Délka', pc), R(s + '.thornDroop', 'Svěšené dolů', pc)];
 const TABS = {
   shape: ['Tvar', () => [
-    T('Kaktus'), S('kind', 'Druh', C.KINDS), A(['Jiný tvar', () => { p.seed = seed(); p = C.reshape(p); sel = null; }]),
+    T('Kaktus'), { ...S('kind', 'Druh', C.KINDS), groups: v => C.SPECIES[v].group }, A(['Jiný tvar', () => { p.seed = seed(); p = C.reshape(p); sel = null; }]),
     T('Velikosti'), { kind: 'sizes' }, R('growth.perSize', 'Větví na krok'), R('growth.min', 'Nejmenší', pc), R('growth.fresh', 'Nová větev', pc),
     { kind: 'note', label: 'Každá větší velikost přidá novou větev. Úpravy trnů, barev, sucha i hniloby platí pro všechny velikosti.' },
     T('Vybraná část'), ...(part() ? partRows() : [{ kind: 'note', label: 'Klikněte na část kaktusu v náhledu. Potom ji můžete přetahovat, za kroužek natáčet a natahovat.' }])]],
@@ -81,9 +83,16 @@ const TABS = {
   color: ['Vzhled', () => [T('Styl kresby'), S('look', 'Styl', Object.fromEntries(Object.entries(C.LOOKS).map(([k, v]) => [k, v.label]))), T('Paleta'), { kind: 'pals' }, T('Jednotlivé barvy'), K('color.body', 'Tělo'), K('color.thorn', 'Trny'), K('color.flower', 'Květy'), A(['Náhodné barvy', () => { const s = p.seed; p.seed = seed(); C.randomColors(p); p.seed = s; }]), T('Ruka'), R('style.hand', 'Nepřesnost', pc), R('style.facet', 'Hranatost', pc), R('style.teeth', 'Zubatý stín', pc), R('style.shade', 'Hloubka stínu', pc), R('style.ink', 'Tuš ve stínu', pc), S('style.line', 'Obrys', C.LINES), R('style.outline', 'Síla obrysu'), R('style.ribs', 'Žebra'), T('Kvetení'), R('flowers.count', 'Počet květů'), R('flowers.size', 'Velikost'), { kind: 'note', label: 'Kvete jen dospělý zdravý kaktus. V ZIP je celý kvetoucí obrázek i květy samostatně.' }, A(['Přeházet květy', () => { reseed('flowers.seed')(); showFor('flowers.'); }])]],
   dry: ['Suchý', () => [...levelRows('dry'), T('Tělo'), K('dry.color', 'Barva'), ...stateRows('dry'), R('dry.cracks', 'Praskliny', pc), ...thornRows('dry'), A(['Přeházet sucho', reseed('dry.seed')])]],
   rot: ['Shnilý', () => [...levelRows('rot'), T('Hniloba'), R('rot.amount', 'Rozsah', pc), S('rot.from', 'Šíří se', C.FROM), R('rot.spotSize', 'Velikost skvrn', pc), R('rot.holes', 'Díry', pc), R('rot.mold', 'Plíseň', pc), K('rot.spotColor', 'Barva skvrn'), A(['Přeházet hnilobu', reseed('rot.seed')]), T('Tělo'), K('rot.color', 'Barva'), ...stateRows('rot'), R('rot.lean', 'Náklon kmene', deg), ...thornRows('rot'), B('rot.clearSpots', 'Ve skvrnách pryč')]],
-  out: ['Export', () => [T('PNG'), S('out.frame', 'Rozměr (px)', [32, 64, 128, 256, 512, 1024]), S('out.pixel', 'Pixel art', { 0: 'Ne, hladké hrany', 1: 'Ano, pixel 1 × 1', 2: 'Ano, pixel 2 × 2', 4: 'Ano, pixel 4 × 4', 8: 'Ano, pixel 8 × 8' }), R('out.pad', 'Okraj', pc),
-    { kind: 'note', label: 'Všechny sprity mají stejné měřítko i pivot, takže při střídání stavů neposkakují.' },
-    A(['Vše v ZIP', exportZip, 1], ['Jen sprite sheet', exportSheet, 1], ['Jen vybraný PNG', exportOne, 1]), { kind: 'note', label: 'ZIP obsahuje jednotlivé PNG, sprite sheet, jeho popis v JSON a projekt pro pozdější úpravy.' },
+  pot: ['Květináč', () => [T('Květináč'), S('pot.shape', 'Tvar', { none: 'Bez květináče', ...Object.fromEntries(Object.entries(C.POTS).map(([k, v]) => [k, v.label])) }), A(['Náhodný květináč', () => { p = C.randomPot(p, seed()); }]), ...(p.pot.shape === 'none' ? [] : [
+    S('pot.size', 'Velikost', { auto: 'Podle rostliny', ...Object.fromEntries(Object.entries(C.POT_SIZES).map(([k, v]) => [k, `${k}, otvor ${v}`])) }),
+    T('Proporce'), R('pot.height', 'Výška', pc), R('pot.taper', 'Šířka dna', pc), R('pot.rim', 'Okraj', pc), B('pot.saucer', 'Podmiska'),
+    T('Vzhled'), { kind: 'potpals' }, K('pot.color', 'Barva'), K('pot.accent', 'Druhá barva'), S('pot.pattern', 'Vzor', C.PATTERNS), B('pot.rimAccent', 'Barevný okraj'), A(['Přeházet detaily', reseed('pot.seed')]),
+    { kind: 'note', label: 'Nepřesnost, stínování a obrys přebírá ze záložky Vzhled, aby ladil s rostlinou.' }]),
+    T('Co se kam vejde'), { kind: 'fit' }, { kind: 'note', label: 'Rostlina se vejde do každého květináče, který má dost velký otvor. Rozhoduje šířka u hlíny ve všech stavech. Větve nad okrajem a položené listy růžic mohou přesahovat.' },
+    ...(p.pot.shape === 'none' ? [] : [A(['Stáhnout jen květináč', exportPots, 1]), { kind: 'note', label: 'Všechny čtyři velikosti a JSON s otvory a pivotem. Pasují ke všem rostlinám exportovaným ve stejném rozměru spritu.' }])]],
+  out: ['Export', () => [T('PNG'), S('out.frame', 'Rozměr (px)', [32, 64, 128, 256, 512, 1024]), S('out.scale', 'Měřítko', { common: 'Stejné pro všechny druhy', fit: 'Vyplnit rámeček' }), S('out.pixel', 'Pixel art', { 0: 'Ne, hladké hrany', 1: 'Ano, pixel 1 × 1', 2: 'Ano, pixel 2 × 2', 4: 'Ano, pixel 4 × 4', 8: 'Ano, pixel 8 × 8' }), R('out.pad', 'Okraj', pc),
+    { kind: 'note', label: 'Stejné měřítko je nutné pro květináče: pasují pak ke všem druhům. Vyplnění rámečku zvětší malé rostliny, ale květináče se neexportují.' },
+    A(['Vše v ZIP', exportZip, 1], ['Jen sprite sheet', exportSheet, 1], ['Jen vybraný PNG', exportOne, 1]), { kind: 'note', label: 'ZIP obsahuje jednotlivé PNG, zvolený květináč, sprite sheet, jeho popis v JSON a projekt pro pozdější úpravy.' },
     T('Projekt'), A(['Uložit projekt', () => save(C.slug(p.name) + '.json', new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' })), 1], ['Načíst projekt', () => $('file').click(), 1])]],
 };
 function partRows() {
@@ -103,7 +112,10 @@ function control(c, i) {
   if (c.kind === 'head') return el('h2', { textContent: c.label });
   if (c.kind === 'note') return el('p', { className: 'note', textContent: c.label });
   if (c.kind === 'btns') return el('div', { className: 'btns' }, ...c.b.map(([t, f, plain]) => el('button', { textContent: t, onclick() { if (plain) return f(); f(); commit(); build(); } })));
-  if (c.kind === 'pals') return el('div', { className: 'pals' }, ...Object.entries(C.PALETTES).map(([k, v]) => { const b = el('button', { title: v.label, onclick() { C.usePalette(p, k); commit(); build(); } }, ...[v.body, v.thorn, v.flower].map(x => { const i = el('i'); i.style.background = x; return i; })); b.setAttribute('aria-label', 'Paleta ' + v.label); b.setAttribute('aria-pressed', p.color.body === v.body); return b; }));
+  const swatches = (list, name, on, pick) => el('div', { className: 'pals' }, ...list.map(([k, label, colors]) => { const b = el('button', { title: label, onclick() { pick(k); commit(); build(); } }, ...colors.map(x => { const i = el('i'); i.style.background = x; return i; })); b.setAttribute('aria-label', name + ' ' + label); b.setAttribute('aria-pressed', on(k)); return b; }));
+  if (c.kind === 'pals') return swatches(Object.entries(C.PALETTES).map(([k, v]) => [k, v.label, [v.body, v.thorn, v.flower]]), 'Paleta', k => p.color.body === C.PALETTES[k].body, k => C.usePalette(p, k));
+  if (c.kind === 'potpals') return swatches(Object.entries(C.POT_PALETTES).map(([k, [label, ...x]]) => [k, label, x]), 'Barvy květináče', k => p.pot.color === C.POT_PALETTES[k][1] && p.pot.accent === C.POT_PALETTES[k][2], k => { [, p.pot.color, p.pot.accent] = C.POT_PALETTES[k]; });
+  if (c.kind === 'fit') { const e = el('div', { id: 'fit' }); queueMicrotask(showFit); return e; }
   if (c.kind === 'sizes') { const go = d => () => { p = C.setSizes(p, p.sizes + d); cur.size = p.sizes; if (!part()) sel = null; commit(); build(); }; return el('div', { className: 'btns' }, el('button', { textContent: 'Odebrat největší', disabled: p.sizes < 2, onclick: go(-1) }), el('button', { textContent: 'Přidat velikost', disabled: p.sizes > 5, onclick: go(1) })); }
   const id = 'f-' + (c.path || 'part.' + c.key), read = () => c.path ? C.get(p, c.path) : part()[c.key], write = v => { if (c.path) C.set(p, c.path, v); else part()[c.key] = v; };
   const lab = el('label', { textContent: c.label, htmlFor: id }); let e, out;
@@ -112,20 +124,37 @@ function control(c, i) {
     e.oninput = () => { write(+e.value); out.textContent = c.fmt(+e.value); showFor(c.path || ''); render(); }; e.onchange = commit;
   } else if (c.kind === 'color') { e = el('input', { type: 'color', id, value: read() }); e.oninput = () => { write(e.value); showFor(c.path); render(); }; e.onchange = commit; }
   else if (c.kind === 'check') { e = el('input', { type: 'checkbox', id, checked: read() }); e.onchange = () => { write(e.checked); commit(); }; }
-  else { e = el('select', { id }, ...(Array.isArray(c.opts) ? c.opts.map(o => [o, o]) : Object.entries(c.opts)).map(([v, t]) => el('option', { value: v, textContent: t }))); e.value = read(); e.onchange = () => { write(c.num ? +e.value : e.value); if (c.path === 'kind') { p = C.reshape(p); sel = null; } if (c.path === 'look') p = C.useLook(p, p.look); commit(); if (c.path === 'kind' || c.path === 'look') build(); }; }
+  else { e = el('select', { id }, ...(Array.isArray(c.opts) ? c.opts.map(o => [o, o]) : Object.entries(c.opts)).map(([v, t]) => el('option', { value: v, textContent: t })));
+    if (c.groups) for (const g of new Set(Object.keys(c.opts).map(c.groups))) e.append(el('optgroup', { label: g }, ...[...e.children].filter(o => o.value && c.groups(o.value) === g)));
+    e.value = read(); e.onchange = () => { if (c.path === 'kind') { p = C.useSpecies(p, e.value); sel = null; } else write(c.num ? +e.value : e.value); if (c.path === 'look') p = C.useLook(p, p.look); commit(); if (['kind', 'look', 'pot.shape', 'pot.color', 'pot.accent'].includes(c.path)) build(); }; }
   return el('div', { className: 'row' + (out ? '' : ' wide') }, lab, e, ...(out ? [out] : []));
 }
 
+function showFit() {
+  const box = $('fit'); if (!box) return; const keys = Object.keys(C.POT_SIZES);
+  box.replaceChildren(el('span', { textContent: 'Velikost' }), el('span', { textContent: 'Pata' }), ...keys.map(k => el('span', { textContent: k })), ...Array.from({ length: p.sizes }, (_, i) => i + 1).flatMap(z => [el('b', { textContent: z }), el('span', { textContent: Math.ceil(C.foot(p, z)) }), ...keys.map(k => { const ok = C.fits(p, z, k); return el('span', { className: ok ? 'yes' : 'no', textContent: ok ? 'ano' : 'ne' }); })]));
+}
 function commit() { const s = JSON.stringify(p); if (s !== last) { undo.push(last); if (undo.length > 100) undo.shift(); redo = []; last = s; try { localStorage.setItem(KEY, s); } catch {} } render(); }
 function travel(a, b) { if (!a.length) return; b.push(last); last = a.pop(); p = JSON.parse(last); try { localStorage.setItem(KEY, last); } catch {} if (!part()) sel = null; build(); render(); }
 function load(q) { p = q; sel = null; cur = { size: p.sizes, state: 'healthy' }; if (tab === 'dry' || tab === 'rot') cur.state = tab + 2; $('name').value = p.name; }
 function say(t) { $('msg').textContent = t; $('msg').hidden = false; clearTimeout(say.t); say.t = setTimeout(() => $('msg').hidden = true, 4000); }
 
+// Vrstva květů = pixely, kterými se kvetoucí obrázek liší od zdravého. Po položení přes něj tak sedí i zakrytý stvol.
+function difference(a, b) {
+  const w = a.width, x = b.getContext('2d'), A = a.getContext('2d').getImageData(0, 0, w, w).data, d = x.getImageData(0, 0, w, w), B = d.data;
+  for (let i = 0; i < B.length; i += 4) if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) + Math.abs(A[i + 3] - B[i + 3]) < 4) B[i + 3] = 0;
+  x.putImageData(d, 0, 0); return b;
+}
 function sprite(size, state, frame = +p.out.frame, only = false) {
-  const pix = +p.out.pixel, c = el('canvas', { width: frame, height: frame }), l = C.layout(p, size, state);
-  if (!pix || frame !== +p.out.frame) { C.draw(c.getContext('2d'), p, l, C.view(p, frame), 0, only); return c; }
-  const n = Math.max(8, frame / pix), s = el('canvas', { width: n, height: n }), x = s.getContext('2d', { willReadFrequently: true }); C.draw(x, p, l, C.view(p, n), 1, only);
-  const d = x.getImageData(0, 0, n, n), a = d.data, pal = Object.values(C.colors(p, state)).map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+  const c = el('canvas', { width: frame, height: frame }), l = C.layout(p, size, state);
+  if (only) return difference(sprite(size, 'healthy', frame), sprite(size, state, frame));
+  return raster(c, view => C.view(p, view, { common: p.out.scale === 'common' }), (x, v, line) => C.draw(x, p, l, v, line), Object.values(C.colors(p, state)));
+}
+// Společné pro rostliny i květináče: hladce, nebo na mřížku pixelů s omezením na danou paletu.
+function raster(c, viewAt, paintTo, palette) {
+  const pix = +p.out.pixel, frame = c.width; if (!pix) { paintTo(c.getContext('2d'), viewAt(frame), 0); return c; }
+  const n = Math.max(8, frame / pix), s = el('canvas', { width: n, height: n }), x = s.getContext('2d', { willReadFrequently: true }); paintTo(x, viewAt(n), 1);
+  const d = x.getImageData(0, 0, n, n), a = d.data, pal = palette.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
   for (let i = 0; i < a.length; i += 4) {
     if (a[i + 3] < 110) { a[i] = a[i + 1] = a[i + 2] = a[i + 3] = 0; continue; }
     let b = pal[0], m = Infinity; for (const q of pal) { const e = (a[i] - q[0]) ** 2 + (a[i + 1] - q[1]) ** 2 + (a[i + 2] - q[2]) ** 2; if (e < m) { m = e; b = q; } }
@@ -133,33 +162,59 @@ function sprite(size, state, frame = +p.out.frame, only = false) {
   }
   x.putImageData(d, 0, 0); const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(s, 0, 0, frame, frame); return c;
 }
-
-function render() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; paint(); }); } }
+const potSprite = key => { const f = +p.out.frame; return raster(el('canvas', { width: f, height: f }), C.potView, (x, v) => C.drawPot(x, p, key, v, +p.out.pixel ? 1 : 0), Object.values(C.potColors(p))); };
+// Náhled vyplní plochu bez ohledu na měřítko exportu. Skládá se stejně jako ve hře: rostlina, přes ni květináč, pivot na pivot.
+function preview(size, state, w) {
+  const c = el('canvas', { width: w, height: w }), x = c.getContext('2d'), v = C.view(p, w, { pot: true }), shape = p.pot.shape, key = shape !== 'none' && C.potOf(p, size);
+  if (!+p.out.pixel) { C.draw(x, p, C.layout(p, size, state), v); if (key) C.drawPot(x, p, key, v); return c; }
+  x.imageSmoothingEnabled = false; const put = (s, q) => { const k = v.k / q.k; x.drawImage(s, v.ox - q.ox * k, v.oy - q.oy * k, s.width * k, s.width * k); };
+  put(sprite(size, state), C.view(p, +p.out.frame, { common: p.out.scale === 'common' })); if (key) put(potSprite(key), C.potView(+p.out.frame)); return c;
+}
+const frames = new Map();
+function render() { frames.clear(); if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; paint(); }); } }
+const anim = { on: false, i: 0, since: 0 };
+const steps = () => C.sequence(p, $('anim').value, cur.state === 'bloom' ? p.sizes : Math.min(cur.size, p.sizes));
+function shown() { if (!anim.on) return cur; const s = steps(); return s[anim.i % s.length]; }
 let stageView;
 function paint() {
   cur.size = cur.state === 'bloom' ? p.sizes : Math.min(cur.size, p.sizes); $('undo').disabled = !undo.length; $('redo').disabled = !redo.length;
-  const big = $('big'), dpr = Math.min(2, devicePixelRatio || 1), W = big.clientWidth, H = big.clientHeight, f = Math.max(40, Math.min(W, H - 66)), ox = (W - f) / 2, oy = H - f - 4;
-  big.width = W * dpr; big.height = H * dpr; const x = big.getContext('2d'); x.imageSmoothingEnabled = false;
-  x.drawImage(+p.out.pixel ? sprite(cur.size, cur.state) : sprite(cur.size, cur.state, Math.round(f * dpr)), ox * dpr, oy * dpr, f * dpr, f * dpr);
-  const v = C.view(p, f); stageView = { k: v.k, ox: ox + v.ox, oy: oy + v.oy, l: C.layout(p, cur.size, cur.state) };
-  $('info').textContent = `${LABEL[cur.state]}, velikost ${cur.size}`; handles = null;
+  const dpr = paintStage(); drawGrid(dpr); mark(); showFit();
+}
+function paintStage(now = 0) {
+  const big = $('big'), dpr = Math.min(2, devicePixelRatio || 1), W = big.clientWidth, H = big.clientHeight, f = Math.max(40, Math.min(W, H - 66)), ox = (W - f) / 2, oy = H - f - 4, at = shown(), size = Math.round(f * dpr), key = at.state + at.size + '/' + size;
+  if (!frames.has(key)) frames.set(key, preview(at.size, at.state, size));
+  const v = C.view(p, f, { pot: true }); big.width = W * dpr; big.height = H * dpr; const x = big.getContext('2d'); x.imageSmoothingEnabled = false;
+  // Vítr naklání hotový sprite kolem paty stejně jako jednoduchý shader ve hře, geometrie se nepřepočítává.
+  const t = now / 1000, lean = anim.on && $('wind').checked ? .035 * Math.sin(t * 2.1) + .014 * Math.sin(t * 5.3) : 0;
+  x.setTransform(1, 0, -lean, 1, lean * (oy + v.oy) * dpr, 0); x.drawImage(frames.get(key), ox * dpr, oy * dpr, f * dpr, f * dpr); x.setTransform(1, 0, 0, 1, 0, 0);
+  { const key = p.pot.shape !== 'none' && C.potOf(p, at.size), ok = key && C.fits(p, at.size, key); $('info').textContent = `${LABEL[at.state]}, velikost ${at.size}` + (key ? ok ? `, květináč ${key}` : `, do květináče ${key} se nevejde` : ''); $('info').classList.toggle('bad', !!key && !ok); } handles = null;
+  if (anim.on) return dpr;
+  stageView = { k: v.k, ox: ox + v.ox, oy: oy + v.oy, l: C.layout(p, cur.size, cur.state) };
   const g = stageView.l.parts.find(q => q.part.id === sel);
   if (g) {
     const S = q => ({ x: q.x * v.k + stageView.ox, y: q.y * v.k + stageView.oy }), hot = getComputedStyle($('zip')).backgroundColor; x.scale(dpr, dpr); x.strokeStyle = hot; x.lineWidth = 2; x.setLineDash([6, 4]);
     x.beginPath(); g.outline.map(S).forEach((q, i) => i ? x.lineTo(q.x, q.y) : x.moveTo(q.x, q.y)); x.closePath(); x.stroke(); x.setLineDash([]);
     handles = { tip: S(g.at(0, 1)), base: S(g.base) }; x.fillStyle = '#fff'; x.beginPath(); x.arc(handles.tip.x, handles.tip.y, 8, 0, 7); x.fill(); x.stroke();
   }
-  drawGrid(dpr);
+  return dpr;
 }
+function mark() { const a = shown(); for (const { state, size } of C.sprites(p)) $(`c-${state}-${size}`)?.setAttribute('aria-pressed', a.size === size && a.state === state); }
+function tick(now) {
+  if (!anim.on) return;
+  if (!anim.since) anim.since = now;
+  if (now - anim.since > 1000 / $('speed').value) { anim.since = now; anim.i++; mark(); }
+  paintStage(now); requestAnimationFrame(tick);
+}
+function play(on) { if (on === anim.on) return; anim.on = on; anim.i = anim.since = 0; $('play').textContent = on ? 'Zastavit' : 'Přehrát'; $('play').setAttribute('aria-pressed', on); render(); if (on) requestAnimationFrame(tick); }
 function drawGrid(dpr) {
   const grid = $('grid'), key = p.sizes;
   if (grid.dataset.k != key) {
     grid.dataset.k = key; const all = [...C.STATES, 'bloom']; grid.style.gridTemplateColumns = `auto repeat(${all.length},auto)`; grid.replaceChildren(el('span'), ...all.map(st => el('span', { textContent: LABEL[st] })));
-    for (let s = 1; s <= p.sizes; s++) { grid.append(el('span', { className: 'st', textContent: 'Velikost ' + s })); for (const st of all) { if (st === 'bloom' && s < p.sizes) { grid.append(el('span')); continue; } const b = el('button', { id: `c-${st}-${s}`, onclick() { cur = { size: s, state: st }; if (!stageHas(sel)) { sel = null; if (tab === 'shape') build(); } render(); } }, el('canvas')); b.setAttribute('aria-label', `${LABEL[st]}, velikost ${s}`); grid.append(b); } }
+    for (let s = 1; s <= p.sizes; s++) { grid.append(el('span', { className: 'st', textContent: 'Velikost ' + s })); for (const st of all) { if (st === 'bloom' && s < p.sizes) { grid.append(el('span')); continue; } const b = el('button', { id: `c-${st}-${s}`, onclick() { play(false); cur = { size: s, state: st }; if (!stageHas(sel)) { sel = null; if (tab === 'shape') build(); } render(); } }, el('canvas')); b.setAttribute('aria-label', `${LABEL[st]}, velikost ${s}`); grid.append(b); } }
   }
   for (const { state: st, size: s } of C.sprites(p)) {
-    const b = $(`c-${st}-${s}`), c = b.firstChild, n = Math.round((c.clientWidth || 80) * dpr); b.setAttribute('aria-pressed', cur.size === s && cur.state === st);
-    c.width = c.height = n; const x = c.getContext('2d'); if (+p.out.pixel) { const q = sprite(s, st); x.imageSmoothingEnabled = q.width > n; x.drawImage(q, 0, 0, n, n); } else x.drawImage(sprite(s, st, n), 0, 0);
+    const b = $(`c-${st}-${s}`), c = b.firstChild, n = Math.round((c.clientWidth || 80) * dpr);
+    c.width = c.height = n; const x = c.getContext('2d'); x.drawImage(preview(s, st, n), 0, 0);
   }
 }
 const stageHas = id => { const q = p.parts.find(x => x.id === id); return q && C.sizeOf(q, C.byId(p)) <= cur.size; };
@@ -167,9 +222,10 @@ const stageHas = id => { const q = p.parts.find(x => x.id === id); return q && C
 let drag = null; const big = $('big');
 const pos = e => { const r = big.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }, world = q => ({ x: (q.x - stageView.ox) / stageView.k, y: (q.y - stageView.oy) / stageView.k });
 big.onpointerdown = e => {
+  if (anim.on) return play(false);
   const m = pos(e), w = world(m), near = handles && Math.hypot(m.x - handles.tip.x, m.y - handles.tip.y) < 18;
   if (near) { const q = part(); drag = { mode: 'tip', h: q.h, w: q.w, angle: q.angle, base: handles.base, v: { x: handles.tip.x - handles.base.x, y: handles.tip.y - handles.base.y } }; }
-  else { const g = stageView.l.parts.findLast(g => C.inside(w, g.outline)), id = g?.part.id ?? null, ch = id !== sel; sel = id; if (g && g.part.parent != null) drag = { mode: 'move', dx: w.x - g.base.x, dy: w.y - g.base.y, from: m }; if (ch || id) { tab = 'shape'; build(); } render(); }
+  else { const g = stageView.l.parts.findLast(g => !g.part.virtual && C.inside(w, g.outline)), id = g?.part.id ?? null, ch = id !== sel; sel = id; if (g && g.part.parent != null) drag = { mode: 'move', dx: w.x - g.base.x, dy: w.y - g.base.y, from: m }; if (ch || id) { tab = 'shape'; build(); } render(); }
   if (drag) big.setPointerCapture(e.pointerId);
 };
 big.onpointermove = e => {
@@ -201,24 +257,38 @@ async function save(filename, blob) {
 }
 const png = c => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('PNG se nepodařilo vytvořit.')), 'image/png')), fname = (s, st) => `${C.slug(p.name)}_${C.STATE_FILE[st]}_v${s}.png`;
 function sheet() {
-  const f = +p.out.frame, c = el('canvas', { width: f * p.sizes, height: f * 6 }), x = c.getContext('2d'), v = C.view(p, f), frames = {};
-  C.sprites(p).forEach(({ state: st, size: s }) => { const j = st === 'bloom' ? 5 : C.STATES.indexOf(st); { x.drawImage(sprite(s, st), (s - 1) * f, j * f); frames[fname(s, st)] = { frame: { x: (s - 1) * f, y: j * f, w: f, h: f }, state: C.STATE_FILE[st], size: s }; } });
-  return { c, json: { image: C.slug(p.name) + '_sheet.png', frameSize: f, pivot: { x: .5, y: +(v.oy / f).toFixed(4) }, frames } };
+  const f = +p.out.frame, c = el('canvas', { width: f * p.sizes, height: f * 6 }), x = c.getContext('2d'), v = C.view(p, f, { common: p.out.scale === 'common' }), frames = {};
+  C.sprites(p).forEach(({ state: st, size: s }) => { const j = st === 'bloom' ? 5 : C.STATES.indexOf(st); { x.drawImage(sprite(s, st), (s - 1) * f, j * f); frames[fname(s, st)] = { frame: { x: (s - 1) * f, y: j * f, w: f, h: f }, state: C.STATE_FILE[st], size: s, foot: +(C.foot(p, s) * v.k).toFixed(2), smallestPot: C.potFor(p, s) }; } });
+  return { c, json: { image: C.slug(p.name) + '_sheet.png', frameSize: f, scale: v.k, potsFit: p.out.scale === 'common', pivot: { x: .5, y: +(v.oy / f).toFixed(4) }, frames } };
+}
+function tooBig() { if (p.out.scale === 'common' && C.view(p, 256, { common: true }).over > 1) throw new Error('rostlina se do společného měřítka nevejde. Zmenšete ji, nebo v Exportu zvolte „Vyplnit rámeček“.'); }
+async function potFiles(bytes, text) {
+  const f = +p.out.frame, v = C.potView(f), files = [], pots = {};
+  const id = `kvetinac_${C.slug(C.POTS[p.pot.shape].label)}-${C.slug(p.pot.seed)}`;
+  for (const [key, w] of Object.entries(C.POT_SIZES)) { const name = `${id}_${key}.png`; pots[name] = { size: key, opening: +(w * v.k).toFixed(2) }; files.push({ name: 'kvetinace/' + name, data: await bytes(await png(potSprite(key))) }); }
+  const json = { rule: 'Nakreslete rostlinu a přes ni květináč tak, aby se pivoty kryly. Vejde se, když foot <= opening.', frameSize: f, scale: v.k, pivot: { x: .5, y: +(v.oy / f).toFixed(4) }, design: p.pot, pots };
+  return [...files, { name: `kvetinace/${id}.json`, data: text(json) }];
 }
 const guard = f => async () => { try { await f(); } catch (e) { console.error(e); say('Export selhal: ' + e.message); } };
-const exportOne = guard(async () => save(fname(cur.size, cur.state), await png(sprite(cur.size, cur.state))));
-const exportSheet = guard(async () => save(C.slug(p.name) + '_sheet.png', await png(sheet().c)));
+const exportOne = guard(async () => { tooBig(); await save(fname(cur.size, cur.state), await png(sprite(cur.size, cur.state))); });
+const exportSheet = guard(async () => { tooBig(); await save(C.slug(p.name) + '_sheet.png', await png(sheet().c)); });
+const bytes = async b => new Uint8Array(await b.arrayBuffer()), text = o => new TextEncoder().encode(JSON.stringify(o, null, 1));
+const exportPots = guard(async () => { const files = await potFiles(bytes, text); await save(files.at(-1).name.split('/')[1].replace('.json', '.zip'), new Blob([C.zip(files)], { type: 'application/zip' })); });
 const exportZip = guard(async () => {
-  say('Připravuji ZIP'); const n = C.slug(p.name), files = [], bytes = async b => new Uint8Array(await b.arrayBuffer()), text = o => new TextEncoder().encode(JSON.stringify(o, null, 1));
+  tooBig(); say('Připravuji ZIP'); const n = C.slug(p.name), files = [];
   for (const { state, size } of C.sprites(p)) files.push({ name: 'sprity/' + fname(size, state), data: await bytes(await png(sprite(size, state))) });
   files.push({ name: `sprity/${n}_kvety_v${p.sizes}.png`, data: await bytes(await png(sprite(p.sizes, 'bloom', +p.out.frame, true))) });
   const h = sheet(); files.push({ name: n + '_sheet.png', data: await bytes(await png(h.c)) }, { name: n + '_sheet.json', data: text(h.json) }, { name: n + '_projekt.json', data: text(p) });
+  if (p.out.scale === 'common' && p.pot.shape !== 'none') files.push(...await potFiles(bytes, text));
   await save(n + '.zip', new Blob([C.zip(files)], { type: 'application/zip' }));
 });
 $('zip').onclick = () => exportZip(); $('undo').onclick = () => { travel(undo, redo); $('name').value = p.name; }; $('redo').onclick = () => { travel(redo, undo); $('name').value = p.name; };
 $('rnd').onclick = () => { const st = cur.state; p = C.create({ seed: seed(), sizes: p.sizes, base: p }); sel = null; cur = { size: p.sizes, state: st }; commit(); build(); };
+$('anim').append(...Object.entries(C.ANIMS).map(([value, textContent]) => el('option', { value, textContent }))); $('anim').onchange = () => { anim.i = anim.since = 0; mark(); };
+$('play').onclick = () => play(!anim.on); $('wind').onchange = () => { if ($('wind').checked) play(true); };
+$('reset').onclick = () => { play(false); tab = 'shape'; load(C.factory()); $('back').value = $('stage').className = ''; $('anim').value = 'life'; $('speed').value = 1.5; $('wind').checked = false; commit(); build(); say('Obnoveno tovární nastavení. Původní kaktus vrátíte tlačítkem Zpět.'); };
 $('name').oninput = e => { p.name = e.target.value; }; $('name').onchange = commit; $('back').onchange = e => { $('stage').className = e.target.value; };
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { load(C.sanitize(JSON.parse(await f.text()))); commit(); build(); say('Projekt načten.'); } catch (x) { say(x instanceof SyntaxError ? 'Soubor není platný JSON.' : x.message); } };
-const start = d => { let s = d?.p; try { s ??= JSON.parse(localStorage.getItem(KEY)); } catch {} try { load(C.sanitize(s)); } catch { load(C.create({ seed: 'saguaro-7', kind: 'saguaro', sizes: 4 })); } last = JSON.stringify(p); if (s && !s.look) { p = C.useLook(C.randomThorns(C.usePalette(p, 'sage')), 'paper'); commit(); } build(); render(); };
+const start = d => { let s = d?.p; try { s ??= JSON.parse(localStorage.getItem(KEY)); } catch {} try { load(C.sanitize(s)); } catch { load(C.factory()); } last = JSON.stringify(p); if (s && !s.look) { p = C.useLook(C.randomThorns(C.usePalette(p, 'sage')), 'paper'); commit(); } build(); render(); };
 const ro = new ResizeObserver(render); const hot = window.claude?.hot; hot?.snapshot?.(() => ({ p })); hot?.ready ? hot.ready(start) : start(hot?.data); ro.observe(big);
 }</script></body></html>
